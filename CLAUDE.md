@@ -10,7 +10,7 @@ This site: categories sandalias / botas / botines / zapatillas / zapatos, no pro
 ## Business context
 - ZAZI is a shoe store in Lima, Peru (SP SHOP S.A.C.). Stefano is a backend developer who works there; his mother heads the business, so he doesn't control every decision.
 - Customers browse a static catalog, add to a cart saved in the browser, and check out via a pre-filled WhatsApp message (payment: Yape or cash).
-- Two catalog repos share the same code: `Zazi` (branded sneakers: Anda, You, I-RUN) and `Zazi-Modelos` (ZAZI's own models: sandalias, botas, botines, zapatillas, zapatos). Both are local siblings in `~/ClaudeCode/Zazi-pe/`, next to `Etiquetas` (the label page and the Shopify worker).
+- Two catalog repos share the same code: `Zazi` (branded sneakers: Anda, You, I-RUN) and `Zazi-Modelos` (ZAZI's own models: sandalias, botas, botines, zapatillas, zapatos). Both are local siblings in `~/ClaudeCode/Zazi-pe/`, next to the other ZAZI projects (each with its own `CLAUDE.md` and handoff; handoff section 11 has the logistics): `Etiquetas` (labels; Nuevos modelos creates models in Shopify and fills `pendientes.json`), `zazi-pos` (ZAZI POS, our own point of sale; its sales change Shopify's stock), `zazi-separaciones` (old POS tile, being retired) and `Ads` (Meta ads).
 - Both catalogs are in maintenance (not sent to customers yet), so temporary breakage during work is acceptable.
 - Inventory lives in **Shopify** (moved from Bsale in Nov 2026; one Shopify product = one model with all its colors, variants = color + size). Catalog products linked with a `shopify` field get price, sizes and sold-out sizes live from Shopify (`shopify.js`); everything else stays in `productos.json`. The real I-RUN models aren't in Shopify yet, so they stay manual; Anda and You are connected.
 
@@ -42,6 +42,7 @@ This site: categories sandalias / botas / botines / zapatillas / zapatos, no pro
 - Run `node validar.js` before every commit. Errors block the deploy.
 - Some photo names have accents. Don't rename photos without updating `productos.json`.
 - Never write tokens, keys or passwords into any file. The repos are public.
+- **Sign-in (Stefano, Dec 2):** ZAZI is focusing on Cloudflare Access (per-person email code) for tools that change data. The admin's per-device GitHub token stays as is unless he asks; don't add new shared keys.
 
 ## Deploy and testing
 - A push to `main` runs `.github/workflows/publicar.yml` (validate, then GitHub Pages). The site updates in about 1–2 minutes; if validation fails, the last good version stays online.
@@ -57,5 +58,6 @@ This site: categories sandalias / botas / botines / zapatillas / zapatos, no pro
 2. Update the "last updated" date in the title.
 3. Move any new permanent rule into this `CLAUDE.md` as well.
 4. Never write secret values (tokens, keys, passwords).
-5. Commit with a descriptive message and push.
-6. Tell Stefano it's done, with a one-line summary of what changed, so he can start the next session.
+5. If something changed that other ZAZI projects need to know, add one or two lines to their handoff's "Other ZAZI projects" section (logistics only).
+6. Commit with a descriptive message and push (both repos for the handoff).
+7. Tell Stefano it's done, with a one-line summary of what changed, so he can start the next session.

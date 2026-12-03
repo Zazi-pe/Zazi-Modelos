@@ -1,8 +1,8 @@
-# ZAZI catalogs — handoff (living document, last updated November 27, 2026)
+# ZAZI catalogs — handoff (living document, last updated December 2, 2026)
 
 Living handoff for the two catalog repos, **Zazi** and **Zazi-Modelos**. The same file lives in both repos at `docs/handoff.md`; whenever it's updated, the copy in the other repo is updated too. It is updated at the end of every Claude Code session (see `CLAUDE.md`).
 
-It replaces the older handoffs (`ZAZI_handoff.md`, `ZAZImodels-handoff.md` and the Nov 4 chat handoff). Section 8 describes the Shopify connection; the Etiquetas handoff covers the Shopify worker and labels.
+It replaces the older handoffs (`ZAZI_handoff.md`, `ZAZImodels-handoff.md` and the Nov 4 chat handoff). Section 8 describes the Shopify connection; section 11 says what the other ZAZI projects do, as far as the catalogs are concerned.
 
 **Ground truth:** the code in the repos. If this document and the code disagree, trust the code and update this document.
 
@@ -20,7 +20,7 @@ It replaces the older handoffs (`ZAZI_handoff.md`, `ZAZImodels-handoff.md` and t
   - **Zazi** (`Zazi-pe/Zazi`): branded sneakers, used as a showcase for new arrivals. Lines: Anda, You, I-RUN.
   - **Zazi-Modelos** (`Zazi-pe/Zazi-Modelos`): ZAZI's own or low-name models, sold more for their look than the brand. Categories: sandalias, botas, botines, zapatillas, zapatos.
 - **Status:** both catalogs are **in maintenance**, meaning they aren't being sent to customers yet, so temporary breakage during work is acceptable.
-- **Inventory:** moved from BoxHero to Bsale, and in Nov 2026 from Bsale to **Shopify** (Bsale is being shut off). Shopify has one location (the Aljovín store). Linked catalog products read price and stock from Shopify. See section 8.
+- **Inventory:** moved from BoxHero to Bsale, and in Nov 2026 from Bsale to **Shopify** (Bsale is being shut off). Shopify has one location: the almacén at Cal. Miguel Aljovín 355, Cercado de Lima (pickups by appointment; the address is given only after payment). Linked catalog products read price and stock from Shopify. See section 8.
 
 ### How Stefano works (follow these)
 - **Language:** he writes to Claude in English. All site and admin copy is Spanish (Peru), and code identifiers and comments are in Spanish.
@@ -392,3 +392,14 @@ A full-screen dialog on phone, centered on desktop. It covers:
 ### Zazi-Modelos: 1 product, no `pendientes.json`
 - **3001** Botín Pasador Marrón: linea Botines, modelo "Botín Pasador", estilo "Botín", genero mujer, color "Marrón", `#8B5A3C`, `creado` 2026-10-01, foto `fotos/botines/botin-pasador-marron.jpeg`, no description.
 - **Linked to Shopify** "Pasador" / "Marron": S/ 79.00, tallas 35–39.
+
+---
+
+## 11. Other ZAZI projects (logistics only)
+
+Siblings in `~/ClaudeCode/Zazi-pe/`, each with its own `CLAUDE.md` and handoff. The catalogs don't depend on their code; this is only what to know when working here.
+- **Etiquetas** (`Zazi-pe/Etiquetas`): prints barcode labels and has **Nuevos modelos**, which creates models in Shopify from an Excel and, with "Agregar también al catálogo", writes them to a catalog's `pendientes.json` (with the admin's GitHub token). That is how new products reach the admin's "Pendientes de publicar". It also has the Shopify worker `zazi-shopify` and the app "ZAZI Connector" (not used by the catalogs; don't touch).
+- **zazi-pos** (ZAZI POS): our own point of sale for the store, on Cloudflare behind Cloudflare Access. Its sales and separations change Shopify's stock, which is what the catalogs show as sold-out sizes. **Shopify's stock doesn't match the store yet** (Dec 2): a stock count ("Recuento") is planned there before real selling. Until then, sold-out sizes in the catalogs can be wrong.
+- **zazi-separaciones:** the old "Separaciones" tile in Shopify POS, being replaced by ZAZI POS. Separated pairs are reserved in Shopify, so they show as unavailable in the catalogs.
+- **Ads** (folder `Ads`, not a repo): Meta click-to-WhatsApp ads. They don't send traffic to the catalogs while the catalogs are in maintenance; ask Stefano before pointing ads at them.
+- **Sign-in (Stefano, Dec 2):** ZAZI is focusing on **Cloudflare Access** (per-person email code) for tools that change data. The catalog admins still use a GitHub token per device; keep them as they are unless Stefano asks, and don't add new kinds of keys.
