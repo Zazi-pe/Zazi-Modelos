@@ -212,7 +212,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     </div>
     <section id="pendientes" aria-labelledby="pend-t" hidden>
       <h2 id="pend-t">Pendientes de publicar <span id="pend-n"></span></h2>
-      <p class="ayuda">Llegaron desde Nuevos modelos y ya están conectados a Shopify. Toca uno, agrega la foto y el color del cuadrito, y publícalo.</p>
+      <p class="ayuda">Llegaron desde Nuevos modelos y ya están conectados a Shopify. Toca uno, elige el color del cuadrito y publícalo. La foto llega desde ZAZI POS; sin foto no se puede publicar.</p>
       <div id="pend-lista"></div>
     </section>
     <div id="lista"></div>
@@ -237,10 +237,10 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
       <div class="foto-ed">
         <div class="marco" id="ed-marco"></div>
         <div class="foto-acc">
-          <label class="btn" for="ed-archivo">Elegir foto</label>
+          <label class="btn" for="ed-archivo" id="ed-elegir-foto">Elegir foto</label>
           <input class="sr" id="ed-archivo" type="file" accept="image/*">
           <button class="lnk" type="button" id="ed-quitar-foto">Quitar foto</button>
-          <p class="nota">Se recorta al centro en formato 4:5, como en la tienda.</p>
+          <p class="nota" id="ed-foto-nota">Se recorta al centro en formato 4:5, como en la tienda.</p>
         </div>
       </div>
 
@@ -417,7 +417,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     shopifyInfo: new Map(), // id de Shopify -> variantes (precio, tallas, disponibles)
     vivo: new Map(),        // id del catálogo -> datos actuales de Shopify (para la lista)
     vivoListo: false,       // ya se intentó leer Shopify para la lista
-    pendientes: []          // pendientes.json: productos que llegaron de Nuevos modelos, aún sin foto
+    pendientes: []          // pendientes.json: productos que llegaron de Nuevos modelos (la foto, si la hay, la sube ZAZI POS)
   };
   let token = "";
   try { token = localStorage.getItem(CLAVE_TOKEN) || ""; } catch (e) { /* sin almacenamiento */ }
@@ -627,9 +627,9 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     $("#pend-n").textContent = "(" + pend.length + ")";
     $("#pend-lista").innerHTML = pend.map((x, i) => `<article class="fila">
       <button class="fila-abrir" type="button" data-pendiente="${i}">
-        <span class="fila-foto foto-pend">Sin foto</span>
+        ${x.foto ? `<span class="fila-foto">${imgFoto(x.foto, "")}</span>` : '<span class="fila-foto foto-pend">Sin foto</span>'}
         <span><span class="fila-nombre">${esc(x.nombre)}</span><span class="fila-datos">
-          <span>${esc(x.linea || "")}</span><span class="pendiente">Pendiente: falta foto y color</span><span class="de-shopify">Shopify</span></span></span>
+          <span>${esc(x.linea || "")}</span><span class="pendiente">${x.foto ? "Pendiente: falta color" : "Pendiente: falta foto y color"}</span><span class="de-shopify">Shopify</span></span></span>
         <span class="fila-editar">Publicar</span>
       </button></article>`).join("");
 
@@ -771,9 +771,13 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   }
   function aHex(c) { return /^#[0-9a-f]{6}$/i.test(c || "") ? c.toLowerCase() : "#e6e6e6"; }
 
+  // Un pendiente trae su foto desde ZAZI POS (Nuevos modelos): aquí no se sube ni se quita
   function pintarFotoEditor() {
     $("#ed-marco").innerHTML = ed.foto ? imgFoto(ed.foto, "Foto del producto") : "Sin foto";
-    $("#ed-quitar-foto").hidden = !ed.foto;
+    $("#ed-elegir-foto").hidden = !!ed.pendiente;
+    $("#ed-quitar-foto").hidden = !ed.foto || !!ed.pendiente;
+    $("#ed-foto-nota").textContent = !ed.pendiente ? "Se recorta al centro en formato 4:5, como en la tienda."
+      : ed.foto ? "La foto llegó desde ZAZI POS (Nuevos modelos)." : "Falta la foto. Las fotos de pendientes llegan desde ZAZI POS; sin foto no se puede publicar.";
   }
   function pintarMuestra() {
     const c = ed.colores;
@@ -909,7 +913,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     const estilo = $("#ed-estilo").value.trim() || undefined;
     const pequeno = $("#ed-pequeno").checked || undefined;          // solo se guarda si está marcado
     if (ed.pendiente) {
-      if (!ed.foto) return errorEditor("Agrega la foto para publicar.");
+      if (!ed.foto) return errorEditor("Falta la foto. Las fotos de pendientes llegan desde ZAZI POS; sin foto no se puede publicar.");
       if (ed.colores.length === 1 && ed.colores[0].toUpperCase() === "#E6E6E6") return errorEditor("Elige el color del cuadrito para publicar.");
     }
     const anterior = ed.id ? porId(ed.id) : {};
@@ -1119,7 +1123,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 
   $("#ed-archivo").addEventListener("change", async (e) => {
     const archivo = e.target.files && e.target.files[0];
-    if (!archivo) return;
+    if (!archivo || ed.pendiente) { e.target.value = ""; return; }
     $("#ed-marco").textContent = "Preparando foto…";
     try {
       const foto = await procesarFoto(archivo);
@@ -1135,7 +1139,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     pintarFotoEditor();
     e.target.value = "";
   });
-  $("#ed-quitar-foto").addEventListener("click", () => { ed.foto = null; pintarFotoEditor(); });
+  $("#ed-quitar-foto").addEventListener("click", () => { if (!ed.pendiente) { ed.foto = null; pintarFotoEditor(); } });
 
   $("#ed-otro-color").addEventListener("click", () => {
     const p = porId(ed.id);
