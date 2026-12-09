@@ -215,7 +215,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 .modal-media{background:var(--piedra) center/cover no-repeat}
 .modal-media img,.modal-media .sin-foto{width:100%;height:100%;aspect-ratio:4/5;object-fit:cover}
 .modal-cuerpo{--pad-m:32px;padding:48px var(--pad-m) 28px;display:flex;flex-direction:column;gap:22px;min-width:0;align-self:stretch}
-.m-nombre{font-size:clamp(1.6rem,3vw,2.1rem);padding-right:36px}
+.m-nombre{font-size:clamp(1.6rem,3vw,2.1rem);padding-right:112px}   /* deja sitio a «Cerrar» */
 .m-marca{margin-top:-14px;font-size:.875rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--gris)}
 .m-desc{color:var(--gris);line-height:1.65;max-width:48ch}
 .m-opciones{display:flex;flex-direction:column;gap:22px}
@@ -231,7 +231,9 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 .m-acciones.pegada .m-sel{flex:1 1 50%;min-width:0;display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:48px;padding:0 16px;border:0;border-right:1px solid var(--linea);border-radius:0;background:#fff;font-size:.9375rem;font-weight:600;white-space:nowrap}
 .m-acciones.pegada .m-sel:hover{background:var(--piedra)}
 .m-sel svg{width:16px;height:16px;flex:none}
-.cerrar{position:sticky;top:12px;z-index:3;width:40px;height:40px;margin:12px 12px -52px auto;display:grid;place-items:center;background:#fff;border:0;border-radius:999px;font-size:1.2rem;line-height:1;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+/* Cerrar la ficha: píldora "Cerrar ✕" como la de la guía de tallas; blanca con sombra suave para leerse sobre cualquier foto */
+.cerrar{position:sticky;top:12px;z-index:3;width:max-content;min-height:44px;margin:12px 12px -56px auto;display:flex;align-items:center;gap:8px;padding:0 14px 0 16px;background:#fff;color:var(--tinta);border:0;border-radius:999px;font-size:.9375rem;font-weight:600;line-height:1;box-shadow:0 2px 12px rgba(0,0,0,.16)}
+.cerrar svg{width:18px;height:18px;flex:none}
 .cerrar:hover{background:var(--piedra)}
 /* Opciones de la ficha: color y talla (estilo etiqueta + cuadritos) */
 .m-opcion{display:flex;flex-direction:column;gap:12px}
@@ -412,6 +414,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   .modal-media img{height:auto;aspect-ratio:auto;object-fit:contain}
   .modal-media .sin-foto{aspect-ratio:4/5}
   .modal-cuerpo{--pad-m:20px;padding:22px var(--pad-m) calc(108px + env(safe-area-inset-bottom,0px))}
+  .m-nombre{padding-right:0}          /* «Cerrar» queda sobre la foto */
   /* Un solo botón que flota abajo con margen a los lados, siempre visible (también sobre la foto) */
   .m-acciones,.m-acciones.pegada{position:fixed;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));margin:0;padding:0;border:0;background:transparent}
   .m-acciones .btn,.m-acciones.pegada .btn{flex:1 1 auto;min-height:52px;border-radius:var(--radio);box-shadow:0 6px 18px rgba(0,0,0,.18)}
@@ -560,7 +563,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 
 <!-- Ficha de producto -->
 <dialog id="modal" aria-labelledby="m-nombre">
-  <button class="cerrar" type="button" data-cerrar aria-label="Cerrar">✕</button>
+  <button class="cerrar" type="button" data-cerrar>Cerrar <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   <div class="modal-in">
     <div class="modal-media" id="m-media"></div>
     <div class="modal-cuerpo" id="m-cuerpo"></div>
