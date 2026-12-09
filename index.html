@@ -131,6 +131,12 @@ h2{font-size:clamp(2rem,4.2vw,2.75rem)}
 .mt{flex:none;min-width:44px;min-height:40px;padding:0 8px;border:1px solid var(--linea);border-radius:var(--radio);background:#fff;font-size:.9375rem;font-weight:600;font-variant-numeric:tabular-nums}
 .mt:hover{border-color:var(--tinta)}
 .mt[aria-pressed="true"]{background:var(--tinta);border-color:var(--tinta);color:#fff}
+/* Talla elegida: va primero, como "Talla 38 ✕", para que se note que el catálogo está filtrado y se pueda quitar */
+.mt.mt-elegida{display:inline-flex;align-items:center;gap:6px;padding:0 10px 0 12px;background:var(--tinta);border-color:var(--tinta);color:#fff;border-radius:999px}
+.mt-elegida svg{width:14px;height:14px;flex:none}
+/* Al final de la lista con talla elegida: recuerda la talla y ofrece ver todas */
+.fin-talla{display:flex;flex-direction:column;align-items:center;gap:14px;margin-top:40px;padding:28px 16px;background:var(--piedra);text-align:center}
+.fin-talla p{font-weight:600}
 .herramientas{display:grid;grid-template-columns:1fr 240px;gap:10px;margin-bottom:28px}
 .campo{display:block}
 .input{width:100%;min-height:48px;padding:0 14px;background:#fff;border:1px solid var(--linea);border-radius:var(--radio);font-size:.9375rem}
@@ -546,6 +552,10 @@ h1,h2{font-weight:700;letter-spacing:-.02em;text-transform:none;line-height:1.05
     </div>
 
     <div class="rejilla" id="rejilla"></div>
+    <div class="fin-talla" id="fin-talla" hidden>
+      <p id="fin-talla-txt"></p>
+      <button class="btn btn-line" id="ver-tallas" type="button">Ver todas las tallas</button>
+    </div>
     <div class="vacio" id="vacio" hidden>
       <p id="vacio-txt">No encontramos modelos con esa búsqueda.</p>
       <button class="btn btn-line" id="limpiar" type="button">Ver todo el catálogo</button>
@@ -906,7 +916,7 @@ const DIAS_NUEVO = 14;
       .filter((t) => /^\d+$/.test(t)).sort((a, b) => a - b);
     const fila = $("#mi-talla"), desliz = fila.scrollLeft;
     fila.hidden = !tallas.length;
-    fila.innerHTML = '<span class="mt-etq" aria-hidden="true">Mi talla</span>' + tallas.map((t) =>
+    fila.innerHTML = '<span class="mt-etq" aria-hidden="true">Mi talla</span><button class="mt mt-elegida" type="button" hidden></button>' + tallas.map((t) =>
       `<button class="mt" type="button" data-talla="${esc(t)}" aria-pressed="false" aria-label="Mi talla: ${esc(t)}">${esc(t)}</button>`).join("");
     fila.scrollLeft = desliz;
     marcarFiltros();
@@ -917,7 +927,20 @@ const DIAS_NUEVO = 14;
     marca("#filtros [data-linea]", (b) => b.dataset.linea === estado.linea);
     marca("#mas-filtros [data-genero]", (b) => b.dataset.genero === estado.genero);
     marca("#mas-filtros [data-estilo]", (b) => estado.estilos.has(b.dataset.estilo));
-    marca("#mi-talla .mt", (b) => b.dataset.talla === estado.talla);
+    marca("#mi-talla .mt:not(.mt-elegida)", (b) => b.dataset.talla === estado.talla);
+    // la elegida va primero como "Talla 38 ✕" y su botón normal se esconde (tocar cualquiera de los dos la quita)
+    $$("#mi-talla .mt:not(.mt-elegida)").forEach((b) => { b.hidden = b.dataset.talla === estado.talla; });
+    const elegida = $("#mi-talla .mt-elegida");
+    if (elegida) {
+      elegida.hidden = !estado.talla;
+      if (estado.talla && elegida.dataset.talla !== estado.talla) {
+        elegida.dataset.talla = estado.talla;
+        elegida.setAttribute("aria-label", "Quitar talla " + estado.talla);
+        elegida.innerHTML = `Talla ${esc(estado.talla)}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
+        $("#mi-talla").scrollLeft = 0;                                 // que se vea al empezar la fila
+      }
+      if (!estado.talla) delete elegida.dataset.talla;
+    }
     const activos = estado.estilos.size + (estado.genero !== "all" ? 1 : 0), ver = $("#ver-filtros");
     if (ver) {
       $("span", ver).textContent = "Filtros" + (activos ? " (" + activos + ")" : "");
@@ -1071,6 +1094,16 @@ const DIAS_NUEVO = 14;
       ? "Por ahora no tenemos modelos en talla " + estado.talla + " con estos filtros."
       : "No encontramos modelos con esa búsqueda.";
     $("#conteo").textContent = lista.length === 1 ? "1 modelo" : lista.length + " modelos";
+    // Con talla elegida, al final de la lista: cuántos modelos hay en todas las tallas (con los demás filtros)
+    $("#fin-talla").hidden = !(estado.talla && lista.length);
+    if (estado.talla && lista.length) {
+      const talla = estado.talla;
+      estado.talla = null;
+      const todas = listaVisible().length;
+      estado.talla = talla;
+      $("#fin-talla-txt").textContent = "Estos son los modelos en talla " + talla + ".";
+      $("#ver-tallas").textContent = "Ver todas las tallas (" + todas + (todas === 1 ? " modelo)" : " modelos)");
+    }
   }
 
   const sinMovimiento = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -1152,7 +1185,7 @@ const DIAS_NUEVO = 14;
 
   /* Catálogo sin modelos todavía, o archivo que no cargó */
   function mensajeCatalogo(tipo) {
-    ["#filtros", "#mas-filtros", "#mi-talla", ".herramientas", "#conteo", "#rejilla", "#vacio"].forEach((s) => { $(s).hidden = true; });
+    ["#filtros", "#mas-filtros", "#mi-talla", ".herramientas", "#conteo", "#rejilla", "#vacio", "#fin-talla"].forEach((s) => { $(s).hidden = true; });
     $("#catalogo-msg p").textContent = tipo === "error"
       ? "No pudimos cargar el catálogo en este momento. Escríbenos por WhatsApp y te ayudamos con tu pedido."
       : "Estamos preparando el catálogo. Muy pronto verás aquí nuestros modelos.";
@@ -1668,6 +1701,7 @@ const DIAS_NUEVO = 14;
     estado.talla = estado.talla === b.dataset.talla ? null : b.dataset.talla;      // tocar la misma la quita
     guardarTalla(); refiltrarSuave();
   });
+  $("#ver-tallas").addEventListener("click", () => { estado.talla = null; guardarTalla(); refiltrarSuave(); });
   $("#buscar").addEventListener("input", (e) => { estado.busqueda = e.target.value; pintarCatalogo(); });
   $("#orden").addEventListener("change", (e) => { estado.orden = e.target.value; pintarCatalogo(); alInicioCatalogo(); });
   $("#limpiar").addEventListener("click", () => {
