@@ -40,7 +40,7 @@ This site: categories sandalias / botas / botines / zapatillas / zapatos, no pro
 - **Stock lock (Stefano's rule):** the store draws at once with the saved data, but a connected product can't be chosen, added or sent until Shopify answers ("Verificando stock…"). If Shopify fails, buying unlocks with the saved data and a note says stock is confirmed by WhatsApp. Keep this when touching the store.
 - **Photos live in Shopify (Stefano, Dec 8):** one per color, on that color's variants, set only in ZAZI POS (Nuevos modelos, or Productos → the model → Fotos to add or replace). `foto` in `productos.json` is the Shopify CDN address; the admin fills and refreshes it on publish and never uploads, crops or deletes photos. The store asks Shopify's CDN for the width it needs (`&width=400/800/1200/1600`; WebP/AVIF automatic) and `shopify.js` swaps in the color's current photo. No `fotos-web/` WebP copies anymore. A product must be connected to Shopify to have a photo.
 - Run `node validar.js` before every commit. Errors block the deploy.
-- During the move (Dec 8) old repo paths (`fotos/…`) still work and only warn in `validar.js`; once every photo is in Shopify, `fotos/` is deleted from both repos.
+- There is no `fotos/` folder anymore (deleted Dec 8 after the move; files in Git history). Upload original photos in ZAZI POS, never small copies: Shopify makes every size from the original.
 - Never write tokens, keys or passwords into any file. The repos are public.
 - **Sign-in (Stefano, Dec 2):** ZAZI is focusing on Cloudflare Access (per-person email code) for tools that change data. The admin's per-device GitHub token stays as is unless he asks; don't add new shared keys.
 
