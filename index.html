@@ -408,7 +408,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   #filtros .chip{flex:none;padding:0 12px}
   #filtros .chip-filtros svg{display:none}
   #como-comprar{padding-top:8px}
-  .herramientas{grid-template-columns:minmax(0,1fr) 148px;gap:8px;margin-bottom:20px}
+  .herramientas{grid-template-columns:minmax(0,1fr) 148px;gap:8px;margin:0}
   #orden{font-size:.875rem;padding-left:10px;padding-right:30px;background-position:right 10px center}
   /* Fotos de borde a borde con una separación mínima (como Gymshark); cuadritos y textos siguen con margen */
   .rejilla{grid-template-columns:repeat(2,1fr);gap:28px 4px;margin:0 -16px}
@@ -450,6 +450,13 @@ h1,h2{font-weight:700;letter-spacing:-.02em;text-transform:none;line-height:1.05
 .cab-izq{display:none;justify-self:start;align-items:center}
 .cab-buscar{display:none;width:44px;height:44px;place-items:center;background:none;border:0;padding:0}
 .cab-buscar svg{width:24px;height:24px}
+.cab-buscar{position:relative}
+.cab-der{justify-self:end;display:flex;align-items:center;gap:12px}
+.cab-buscar-der{display:grid}
+/* hay una búsqueda u orden activos con el buscador cerrado: punto azul en la lupa */
+.cab-buscar.activo::after{content:"";position:absolute;top:8px;right:7px;width:9px;height:9px;border-radius:50%;background:var(--azul);box-shadow:0 0 0 2px #fff}
+/* Buscar y ordenar: solo al tocar la lupa, flotando bajo la cabecera */
+.herramientas{position:fixed;z-index:60;top:var(--tope-buscar,72px);left:50%;transform:translateX(-50%);width:min(620px,calc(100vw - 16px));margin:0;padding:12px 14px;background:#fff;border-radius:12px;box-shadow:0 10px 32px rgba(0,0,0,.18)}
 .marca-logo{height:24px}
 .hero-texto h1{font-family:"Oswald","Arial Narrow","Helvetica Neue",Arial,sans-serif;text-transform:uppercase;letter-spacing:0;line-height:.95}
 #catalogo h2{font-size:2.25rem}
@@ -475,6 +482,7 @@ h1,h2{font-weight:700;letter-spacing:-.02em;text-transform:none;line-height:1.05
   .cabecera-in{grid-template-columns:1fr auto 1fr;padding:0 8px}
   .cab-izq{display:flex}
   .cab-buscar{display:grid}
+  .cab-buscar-der{display:none}
   .marca{justify-self:center}
   .btn-carrito{padding:0 10px}
   /* "Mi talla" queda pegada bajo la cabecera al bajar: recuerda que hay una talla elegida y deja cambiarla */
@@ -493,7 +501,7 @@ h1,h2{font-weight:700;letter-spacing:-.02em;text-transform:none;line-height:1.05
 
 <header class="cabecera">
   <div class="cabecera-in">
-    <div class="cab-izq"><button class="cab-buscar" type="button" id="cab-buscar" aria-label="Buscar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></button></div>
+    <div class="cab-izq"><button class="cab-buscar" type="button" data-buscar aria-label="Buscar y ordenar" aria-controls="herramientas" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></button></div>
     <a class="marca" href="#inicio" aria-label="ZAZI, inicio">
       <img class="marca-logo" src="img/logo-zazi.png" alt="ZAZI" width="180" height="60">
     </a>
@@ -502,10 +510,13 @@ h1,h2{font-weight:700;letter-spacing:-.02em;text-transform:none;line-height:1.05
       <a href="#como-comprar">Cómo comprar</a>
       <a href="#contacto">Contacto</a>
     </nav>
+    <div class="cab-der">
+    <button class="cab-buscar cab-buscar-der" type="button" data-buscar aria-label="Buscar y ordenar" aria-controls="herramientas" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></button>
     <button class="btn-carrito" id="abrir-carrito" type="button" aria-label="Abrir carrito, 0 productos">
       <span class="bolsa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1.2 12.5H6.2L5 8z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/></svg><span class="contador" id="contador">0</span></span>
       <span class="btn-carrito-txt">Carrito</span>
     </button>
+    </div>
   </div>
 </header>
 
@@ -539,7 +550,7 @@ h1,h2{font-weight:700;letter-spacing:-.02em;text-transform:none;line-height:1.05
     <div class="mas-filtros" id="mas-filtros" hidden></div>
     <div class="mi-talla" id="mi-talla" role="group" aria-label="Mi talla"></div>
 
-    <div class="herramientas">
+    <div class="herramientas" id="herramientas" role="search" hidden>
       <label class="campo">
         <span class="sr">Buscar modelo</span>
         <input class="input" id="buscar" type="search" placeholder="Buscar: negra, running, 38…" autocomplete="off">
@@ -1247,7 +1258,25 @@ const DIAS_NUEVO = 14;
     $(".g-tabla", guia).scrollTop = 0;
   }
   // Lupa de la cabecera (celular): lleva al buscador del catálogo
-  $("#cab-buscar").addEventListener("click", () => { const b = $("#buscar"); b.scrollIntoView({ block: "center" }); b.focus({ preventScroll: true }); });
+  /* Buscar y ordenar: flotan bajo la cabecera solo al tocar la lupa. Se cierran con la lupa, Escape o tocando fuera. */
+  const herramientas = $("#herramientas");
+  const ubicarBuscador = () => { herramientas.style.setProperty("--tope-buscar", $(".cabecera").getBoundingClientRect().bottom + 8 + "px"); };
+  function marcarLupa() {
+    const activo = !!estado.busqueda.trim() || estado.orden !== "destacados";
+    $$("[data-buscar]").forEach((b) => { b.classList.toggle("activo", activo && herramientas.hidden); b.setAttribute("aria-expanded", String(!herramientas.hidden)); });
+  }
+  function abrirBuscador(abrir) {
+    herramientas.hidden = !abrir;
+    if (abrir) { ubicarBuscador(); $("#buscar").focus({ preventScroll: true }); }
+    marcarLupa();
+  }
+  $$("[data-buscar]").forEach((b) => b.addEventListener("click", () => abrirBuscador(herramientas.hidden)));
+  addEventListener("scroll", () => { if (!herramientas.hidden) ubicarBuscador(); }, { passive: true });
+  addEventListener("resize", () => { if (!herramientas.hidden) ubicarBuscador(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !herramientas.hidden) abrirBuscador(false); });
+  document.addEventListener("pointerdown", (e) => {
+    if (!herramientas.hidden && !e.target.closest("#herramientas, [data-buscar]")) abrirBuscador(false);
+  });
   guia.addEventListener("click", (e) => { if (e.target === guia || e.target.closest("[data-cerrar]")) guia.close(); });
 
   function abrirProducto(id, opciones = {}) {
@@ -1730,12 +1759,12 @@ const DIAS_NUEVO = 14;
     guardarTalla(); refiltrarSuave();
   });
   $("#ver-tallas").addEventListener("click", () => { estado.talla = null; guardarTalla(); refiltrarSuave(); });
-  $("#buscar").addEventListener("input", (e) => { estado.busqueda = e.target.value; pintarCatalogo(); });
-  $("#orden").addEventListener("change", (e) => { estado.orden = e.target.value; pintarCatalogo(); alInicioCatalogo(); });
+  $("#buscar").addEventListener("input", (e) => { estado.busqueda = e.target.value; pintarCatalogo(); alInicioCatalogo(); marcarLupa(); });
+  $("#orden").addEventListener("change", (e) => { estado.orden = e.target.value; pintarCatalogo(); alInicioCatalogo(); marcarLupa(); });
   $("#limpiar").addEventListener("click", () => {
     estado.linea = "all"; estado.genero = "all"; estado.estilos.clear(); estado.talla = null; guardarTalla();
     estado.busqueda = ""; $("#buscar").value = "";
-    pintarFiltros(); pintarCatalogo();
+    pintarFiltros(); pintarCatalogo(); marcarLupa();
   });
   document.addEventListener("click", (e) => {
     const b = e.target.closest("[data-abrir]");
