@@ -26,7 +26,7 @@
   }
 
   /* datos: el contenido de productos.json
-     archivos: lista de rutas que existen en el repositorio (o null si no se sabe) */
+     archivos: lista de rutas que existen en el repositorio (o null si no se sabe; solo para fotos antiguas en fotos/) */
   function validar(datos, archivos) {
     const errores = [], avisos = [];
     const err = (p, msg) => errores.push({ id: p ? p.id : null, nombre: p ? p.nombre : "", msg });
@@ -58,9 +58,12 @@
       if (!String(p.modelo || "").trim()) err(p, "No tiene modelo.");
       if (!lineas.has(p.filtro)) err(p, "Su línea o categoría (" + (p.filtro || "vacía") + ") no existe en los filtros.");
 
-      // foto
-      if (!p.foto) err(p, "No tiene foto.");
+      // foto: vive en Shopify (desde el 8 dic); productos.json guarda su dirección. Se pone en ZAZI POS → Productos → Fotos.
+      if (!p.foto) err(p, "No tiene foto. Ponle una en ZAZI POS (Productos → el modelo → Fotos)" + (p.shopify ? "." : " y conéctalo a Shopify."));
+      else if (/^https:\/\/cdn\.shopify\.com\//.test(p.foto)) { /* bien */ }
+      else if (/^https?:/i.test(p.foto)) err(p, "Su foto no es de Shopify (" + p.foto + ").");
       else if (existe && !existe.has(p.foto)) err(p, "Su foto no está en el repositorio (" + p.foto + ").");
+      else aviso(p, "Su foto aún está en el repositorio (" + p.foto + "), no en Shopify: la tienda la muestra sin achicar.");
 
       // precio
       if (p.precio !== null && !(typeof p.precio === "number" && p.precio > 0)) err(p, "El precio no es válido (debe ser un número o \"por confirmar\").");

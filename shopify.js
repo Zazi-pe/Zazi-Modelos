@@ -5,8 +5,9 @@
    solo ve los productos publicados en la Tienda online.
 
    Un producto del catálogo se conecta con "shopify": {"id": "<id del producto>", "color": "<color en Shopify>"}.
-   De Shopify salen el precio, las tallas y las tallas agotadas de ese color;
-   todo lo demás (foto, nombre, descripción, "Nuevo"…) sigue saliendo de productos.json.
+   De Shopify salen el precio, las tallas, las tallas agotadas y la foto de ese color (la foto vive en Shopify desde
+   el 8 de diciembre: se pone o se cambia en ZAZI POS → Productos → Fotos); todo lo demás (nombre, descripción,
+   "Nuevo"…) sale de productos.json. productos.json guarda la dirección de la foto solo para dibujar enseguida.
    ============================================================ */
 (function (raiz) {
   "use strict";
@@ -55,12 +56,12 @@
     nodes(ids: $ids) {
       ... on Product {
         id title
-        variants(first: 100) { nodes { availableForSale price { amount } selectedOptions { name value } } }
+        variants(first: 100) { nodes { availableForSale price { amount } selectedOptions { name value } image { url } } }
       }
     }
   }`;
 
-  /* ids (números como texto) -> Map(id -> { id, titulo, variantes: [{ color, talla, disponible, precio }] })
+  /* ids (números como texto) -> Map(id -> { id, titulo, variantes: [{ color, talla, disponible, precio, foto }] })
      Los productos que no están publicados en la Tienda online no aparecen. */
   async function productos(ids) {
     const unicos = [...new Set((ids || []).map(String).filter((id) => /^\d+$/.test(id)))];
@@ -75,7 +76,7 @@
         titulo: n.title,
         variantes: ((n.variants && n.variants.nodes) || []).map((v) => {
           const o = opciones(v.selectedOptions);
-          return { color: o.color, talla: o.talla, disponible: !!v.availableForSale, precio: Number(v.price && v.price.amount) || 0 };
+          return { color: o.color, talla: o.talla, disponible: !!v.availableForSale, precio: Number(v.price && v.price.amount) || 0, foto: (v.image && v.image.url) || "" };
         })
       });
     }));
@@ -89,8 +90,8 @@
     return lista;
   }
 
-  /* Datos de un color de un producto de Shopify: { precio, tallas, agotadas }
-     o null si el producto no está o no tiene ese color. */
+  /* Datos de un color de un producto de Shopify: { precio, tallas, agotadas, foto }
+     o null si el producto no está o no tiene ese color. foto: "" si ninguna talla del color tiene foto. */
   function datosDe(info, color) {
     if (!info || !color) return null;
     const vs = info.variantes.filter((v) => norm(v.color) === norm(color));
@@ -104,15 +105,18 @@
     });
     if (tallas.every((t) => !isNaN(Number(t)))) tallas.sort((a, b) => Number(a) - Number(b));
     const precios = vs.map((v) => v.precio).filter((n) => n > 0);
+    const conFoto = vs.find((v) => v.foto);
     return {
       precio: precios.length ? Math.min(...precios) : null,
       tallas: comoTallas(tallas),
-      agotadas: tallas.filter((t) => !disponibles.has(t))
+      agotadas: tallas.filter((t) => !disponibles.has(t)),
+      foto: conFoto ? conFoto.foto : ""
     };
   }
 
-  /* Pone el precio, las tallas y las agotadas de Shopify en los productos conectados.
-     Los que no se encuentran en Shopify se quedan con los datos de productos.json.
+  /* Pone el precio, las tallas, las agotadas y la foto de Shopify en los productos conectados.
+     Los que no se encuentran en Shopify se quedan con los datos de productos.json (un color sin foto en Shopify
+     también se queda con la foto guardada).
      Devuelve Map(id del catálogo -> datos aplicados). */
   async function aplicar(lista) {
     const conectados = (lista || []).filter((p) => p && p.shopify && p.shopify.id);
@@ -125,6 +129,7 @@
       p.precio = d.precio;
       p.tallas = d.tallas;
       if (d.agotadas.length) p.agotadas = d.agotadas; else delete p.agotadas;
+      if (d.foto) p.foto = d.foto;
       aplicados.set(p.id, d);
     });
     return aplicados;
@@ -152,5 +157,14 @@
     return null;
   }
 
-  raiz.ZaziShopify = { TIENDA, aplicar, productos, datosDe, buscarSku };
+  /* Foto de Shopify a un ancho: su CDN la achica (sin agrandarla nunca) y la entrega en WebP o AVIF según el navegador.
+     Una foto que no es de Shopify (fotos/… de antes) queda igual. */
+  const esFotoShopify = (url) => /^https:\/\/cdn\.shopify\.com\//.test(String(url || ""));
+  function anchoFoto(url, ancho) {
+    if (!esFotoShopify(url)) return url;
+    const base = url.replace(/([?&])width=\d+(&|$)/, "$1").replace(/[?&]$/, "");
+    return base + (base.includes("?") ? "&" : "?") + "width=" + ancho;
+  }
+
+  raiz.ZaziShopify = { TIENDA, aplicar, productos, datosDe, buscarSku, esFotoShopify, anchoFoto };
 })(typeof window !== "undefined" ? window : globalThis);

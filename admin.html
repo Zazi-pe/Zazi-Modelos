@@ -16,7 +16,8 @@
 /* ============================================================
    ZAZI — panel para editar el catálogo
    El mismo archivo sirve para Zazi y Zazi-Modelos: reconoce el catálogo
-   por la dirección. Guarda los cambios en GitHub (productos.json y fotos/).
+   por la dirección. Guarda los cambios en GitHub (productos.json). Las fotos viven en Shopify (desde el 8 dic):
+   aquí solo se ven; se ponen o se cambian en ZAZI POS → Productos → el modelo → Fotos.
    ============================================================ */
 :root{
   --tinta:#000;--papel:#fff;--piedra:#F4F4F4;--linea:#E6E6E6;--gris:#767676;
@@ -137,6 +138,8 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 .marco{width:112px;aspect-ratio:4/5;border-radius:4px;background:var(--piedra);overflow:hidden;display:grid;place-items:center;color:var(--gris);font-size:.8125rem;text-align:center}
 .marco img{width:100%;height:100%;object-fit:cover}
 .foto-acc{display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+.foto-acc .lnk{padding:0}
+.foto-acc .nota.falta{color:var(--alerta)}
 .dos{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .colores{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
 .colores input[type=color]{width:52px;height:44px;padding:2px;border:1px solid #cfcfcf;border-radius:var(--r);background:#fff}
@@ -212,7 +215,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     </div>
     <section id="pendientes" aria-labelledby="pend-t" hidden>
       <h2 id="pend-t">Pendientes de publicar <span id="pend-n"></span></h2>
-      <p class="ayuda">Llegaron desde Nuevos modelos y ya están conectados a Shopify. Toca uno, elige el color del cuadrito y publícalo. La foto llega desde ZAZI POS; sin foto no se puede publicar.</p>
+      <p class="ayuda">Llegaron desde Nuevos modelos y ya están conectados a Shopify. Toca uno, elige el color del cuadrito y publícalo. La foto sale de Shopify (se pone en ZAZI POS → Productos → Fotos); sin foto no se puede publicar.</p>
       <div id="pend-lista"></div>
     </section>
     <div id="lista"></div>
@@ -237,10 +240,8 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
       <div class="foto-ed">
         <div class="marco" id="ed-marco"></div>
         <div class="foto-acc">
-          <label class="btn" for="ed-archivo" id="ed-elegir-foto">Elegir foto</label>
-          <input class="sr" id="ed-archivo" type="file" accept="image/*">
-          <button class="lnk" type="button" id="ed-quitar-foto">Quitar foto</button>
-          <p class="nota" id="ed-foto-nota">Se recorta al centro en formato 4:5, como en la tienda.</p>
+          <p class="nota" id="ed-foto-nota"></p>
+          <a class="lnk" id="ed-foto-pos" href="https://app-zazi.zazi-pe.workers.dev/#productos" target="_blank" rel="noopener">Abrir ZAZI POS</a>
         </div>
       </div>
 
@@ -409,15 +410,13 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   /* ---------- Estado ---------- */
   const st = {
     original: "", orig: null, datos: null, head: "", arbol: "",
-    archivos: new Set(),    // rutas que existen en el repo
-    fotos: new Set(),       // rutas que existen en fotos/ del repo
-    subidas: new Map(),     // ruta -> foto nueva en base64, aún sin publicar
-    vistas: new Map(),      // ruta -> vista previa local de fotos nuevas
+    archivos: new Set(),    // rutas que existen en el repo (para fotos antiguas en fotos/, si quedara alguna)
     filtro: "all", busqueda: "", publicando: false,
     shopifyInfo: new Map(), // id de Shopify -> variantes (precio, tallas, disponibles)
-    vivo: new Map(),        // id del catálogo -> datos actuales de Shopify (para la lista)
+    vivo: new Map(),        // id del catálogo -> datos actuales de Shopify (precio, tallas, agotadas y foto; para la lista)
+    vivoPend: new Map(),    // clave del pendiente -> datos actuales de Shopify (su foto)
     vivoListo: false,       // ya se intentó leer Shopify para la lista
-    pendientes: []          // pendientes.json: productos que llegaron de Nuevos modelos (la foto, si la hay, la sube ZAZI POS)
+    pendientes: []          // pendientes.json: productos que llegaron de Nuevos modelos (la foto sale de Shopify)
   };
   let token = "";
   try { token = localStorage.getItem(CLAVE_TOKEN) || ""; } catch (e) { /* sin almacenamiento */ }
@@ -465,8 +464,6 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     st.orig = JSON.parse(st.original);
     st.datos = JSON.parse(st.original);
     st.archivos = new Set(arbol.tree.filter((e) => e.type === "blob").map((e) => e.path));
-    st.fotos = new Set([...st.archivos].filter((r) => r.startsWith("fotos/")));
-    st.subidas.clear();
     st.pendientes = [];
     if (st.archivos.has("pendientes.json")) {
       const pend = await api("/contents/pendientes.json?ref=" + ref.object.sha);
@@ -478,6 +475,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
       st.pendientes = st.pendientes.filter((x) => !publicados.has(clavePend(x)) && !publicados.has("n:" + norm(x.nombre)));
     }
     st.vivo = new Map();
+    st.vivoPend = new Map();
     st.vivoListo = false;
     cargarShopify();          // no se espera: la lista se repinta cuando llegan los datos de Shopify
   }
@@ -508,10 +506,26 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     const p = st.datos.productos.filter((x) => x.foto).sort((a, b) => fechaDe(b) - fechaDe(a) || b.id - a.id)[0];
     return p ? p.id : null;
   };
-  const srcFoto = (ruta) => st.vistas.get(ruta) || encodeURI(ruta);
-  // Si la tienda aún no termina de actualizarse, la foto se toma directo del repositorio
+  // Foto de Shopify (achicada por su CDN). Una antigua del repo (fotos/…) se toma directo del repositorio si la tienda
+  // aún no la tiene.
   const RAW = "https://raw.githubusercontent.com/" + REPO + "/" + RAMA + "/";
-  const imgFoto = (ruta, alt) => `<img src="${esc(srcFoto(ruta))}" alt="${esc(alt)}" loading="lazy" onerror="this.onerror=null;this.src='${esc(RAW + encodeURI(ruta))}'">`;
+  const esShopify = (url) => /^https:\/\/cdn\.shopify\.com\//.test(String(url || ""));
+  const imgFoto = (url, alt, ancho) => esShopify(url)
+    ? `<img src="${esc(url + (url.includes("?") ? "&" : "?") + "width=" + (ancho || 200))}" alt="${esc(alt)}" loading="lazy">`
+    : `<img src="${esc(encodeURI(url))}" alt="${esc(alt)}" loading="lazy" onerror="this.onerror=null;this.src='${esc(RAW + encodeURI(url))}'">`;
+  // La foto que se ve de un producto: la de Shopify de su color si ya se leyó, si no la guardada
+  const fotoActual = (p) => (p.shopify && st.vivo.get(p.id) && st.vivo.get(p.id).foto) || p.foto || "";
+  // productos.json con la foto de Shopify al día en cada producto conectado (se guarda así al publicar)
+  function conFotosAlDia(datos) {
+    let n = 0;
+    const productos = datos.productos.map((p) => {
+      const f = p.shopify && st.vivo.get(p.id) && st.vivo.get(p.id).foto;
+      if (!f || f === p.foto) return p;
+      n++;
+      return { ...p, foto: f };
+    });
+    return { datos: { ...datos, productos }, n };
+  }
   const reemplazar = (p) => {
     const i = st.datos.productos.findIndex((x) => x.id === p.id);
     if (i >= 0) st.datos.productos[i] = p; else st.datos.productos.push(p);
@@ -528,47 +542,6 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     }
     const mayor = Math.max(2, ...ps.map((p) => Math.floor(p.id / 1000)));
     return (mayor + 1) * 1000 + 1;
-  }
-
-  function nombreFoto(nombre, filtro) {
-    const usadas = new Set([...st.fotos, ...st.subidas.keys(), ...st.datos.productos.map((p) => p.foto)]);
-    const base = "fotos/" + (slug(filtro) || "otros") + "/" + (slug(nombre) || "producto");
-    let ruta = base + ".jpg", n = 2;
-    while (usadas.has(ruta)) ruta = base + "-" + n++ + ".jpg";
-    return ruta;
-  }
-
-  // Foto lista para la tienda: recorte 4:5 al centro, 800 × 1000 px, JPEG de unos 200 KB como máximo
-  async function procesarFoto(archivo) {
-    const url = URL.createObjectURL(archivo);
-    const img = await new Promise((ok, mal) => {
-      const i = new Image();
-      i.onload = () => ok(i);
-      i.onerror = () => mal(new Error("No se pudo leer la imagen."));
-      i.src = url;
-    });
-    URL.revokeObjectURL(url);
-    const W = 800, H = 1000;
-    let sx = 0, sy = 0, sw = img.naturalWidth, sh = img.naturalHeight;
-    if (sw / sh > W / H) { const nw = sh * W / H; sx = (sw - nw) / 2; sw = nw; }
-    else { const nh = sw * H / W; sy = (sh - nh) / 2; sh = nh; }
-    const lienzo = document.createElement("canvas");
-    lienzo.width = W; lienzo.height = H;
-    const g = lienzo.getContext("2d");
-    g.fillStyle = "#fff"; g.fillRect(0, 0, W, H);
-    g.imageSmoothingQuality = "high";
-    g.drawImage(img, sx, sy, sw, sh, 0, 0, W, H);
-    let blob;
-    for (const q of [0.85, 0.78, 0.7, 0.6]) {
-      blob = await new Promise((ok) => lienzo.toBlob(ok, "image/jpeg", q));
-      if (blob.size <= 220 * 1024) break;
-    }
-    const b64 = await new Promise((ok) => {
-      const lector = new FileReader();
-      lector.onload = () => ok(String(lector.result).split(",")[1]);
-      lector.readAsDataURL(blob);
-    });
-    return { b64, url: URL.createObjectURL(blob) };
   }
 
   /* ---------- Cambios pendientes ---------- */
@@ -625,13 +598,17 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     const pend = st.pendientes;
     $("#pendientes").hidden = !pend.length;
     $("#pend-n").textContent = "(" + pend.length + ")";
-    $("#pend-lista").innerHTML = pend.map((x, i) => `<article class="fila">
+    $("#pend-lista").innerHTML = pend.map((x, i) => {
+      const vivo = st.vivoPend.get(clavePend(x)), foto = vivo && vivo.foto;
+      const falta = foto ? "Pendiente: falta color" : !st.vivoListo ? "Pendiente: falta color" : "Pendiente: falta foto en Shopify y color";
+      return `<article class="fila">
       <button class="fila-abrir" type="button" data-pendiente="${i}">
-        ${x.foto ? `<span class="fila-foto">${imgFoto(x.foto, "")}</span>` : '<span class="fila-foto foto-pend">Sin foto</span>'}
+        ${foto ? `<span class="fila-foto">${imgFoto(foto, "")}</span>` : `<span class="fila-foto foto-pend">${st.vivoListo ? "Sin foto" : ""}</span>`}
         <span><span class="fila-nombre">${esc(x.nombre)}</span><span class="fila-datos">
-          <span>${esc(x.linea || "")}</span><span class="pendiente">${x.foto ? "Pendiente: falta color" : "Pendiente: falta foto y color"}</span><span class="de-shopify">Shopify</span></span></span>
+          <span>${esc(x.linea || "")}</span><span class="pendiente">${falta}</span><span class="de-shopify">Shopify</span></span></span>
         <span class="fila-editar">Publicar</span>
-      </button></article>`).join("");
+      </button></article>`;
+    }).join("");
 
     const n = lineas.length;
     $("#barra").hidden = !n;
@@ -644,7 +621,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     const v = vivo ? { ...p, precio: vivo.precio, tallas: vivo.tallas, agotadas: vivo.agotadas } : p;
     const agotadas = (v.agotadas || []).map(String);
     const tallas = tallasDe(v);
-    const foto = p.foto ? imgFoto(p.foto, "") : "";
+    const foto = fotoActual(p) ? imgFoto(fotoActual(p), "") : "";
     const datos = [
       `<span>${v.precio == null ? "Precio por confirmar" : soles(v.precio)}</span>`,
       `<span class="estado-${esc(p.estado)}">${esc(ESTADOS[p.estado] || p.estado)}</span>`,
@@ -676,7 +653,8 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 
   /* ---------- Editor ---------- */
   const editor = $("#editor");
-  const ed = { id: null, foto: null, colores: [], agotadas: new Set(), nombreAuto: "", creado: "", tocado: false, shopify: null, cambiando: false };
+  // fotoShopify: "leyendo" | "si" (la foto es la de Shopify) | "no" (ese color no tiene foto en Shopify) | null (sin leer)
+  const ed = { id: null, foto: null, fotoShopify: null, colores: [], agotadas: new Set(), nombreAuto: "", creado: "", tocado: false, shopify: null, cambiando: false };
 
   // Nombre completo propuesto: Línea (la marca, solo en Zazi) + Modelo + Color. La marca no se repite si el modelo ya la lleva.
   const lineaEditor = () => $("#ed-linea").value === "__nueva" ? $("#ed-nueva").value.trim()
@@ -693,6 +671,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     $("#ed-guardar").textContent = pendiente ? "Publicar" : "Guardar";
     ed.id = p.id || null;
     ed.foto = p.foto || null;
+    ed.fotoShopify = null;
     ed.colores = (p.colores && p.colores.length ? p.colores : ["#E6E6E6"]).slice(0, 2);
     // pendiente sin cuadrito: si otro producto ya tiene ese mismo color, se propone su tono
     if (pendiente && !(p.colores && p.colores.length)) {
@@ -754,7 +733,6 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     $("#ed-mas").hidden = nuevo || !!pendiente;
     $("#ed-pend-acc").hidden = !pendiente;
     $("#ed-error").hidden = true;
-    $("#ed-archivo").value = "";
 
     pintarFotoEditor(); pintarMuestra(); pintarTallasEditor(); pintarPrecio(); ed.cambiando = false; $("#ed-sku").value = ""; pintarShopify();
     if (!editor.open) editor.showModal();
@@ -771,13 +749,19 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   }
   function aHex(c) { return /^#[0-9a-f]{6}$/i.test(c || "") ? c.toLowerCase() : "#e6e6e6"; }
 
-  // Un pendiente trae su foto desde ZAZI POS (Nuevos modelos): aquí no se sube ni se quita
+  /* La foto sale de Shopify (la del color conectado); aquí solo se ve. Se pone o se cambia en ZAZI POS → Productos →
+     el modelo → Fotos, y al volver a abrir el producto ya se ve la nueva. */
+  const FALTA_FOTO = "Este color no tiene foto en Shopify. Ponla en ZAZI POS (Productos → el modelo → Fotos) y vuelve a abrir este producto.";
   function pintarFotoEditor() {
-    $("#ed-marco").innerHTML = ed.foto ? imgFoto(ed.foto, "Foto del producto") : "Sin foto";
-    $("#ed-elegir-foto").hidden = !!ed.pendiente;
-    $("#ed-quitar-foto").hidden = !ed.foto || !!ed.pendiente;
-    $("#ed-foto-nota").textContent = !ed.pendiente ? "Se recorta al centro en formato 4:5, como en la tienda."
-      : ed.foto ? "La foto llegó desde ZAZI POS (Nuevos modelos)." : "Falta la foto. Las fotos de pendientes llegan desde ZAZI POS; sin foto no se puede publicar.";
+    const leyendo = ed.fotoShopify === "leyendo";
+    $("#ed-marco").innerHTML = ed.foto ? imgFoto(ed.foto, "Foto del producto", 400) : leyendo ? "" : "Sin foto";
+    const nota = $("#ed-foto-nota");
+    nota.classList.toggle("falta", !leyendo && !ed.foto);
+    nota.textContent = !ed.shopify ? "Conecta el producto a Shopify: la foto sale de ahí."
+      : leyendo ? "Leyendo la foto de Shopify…"
+      : ed.fotoShopify === "si" ? "La foto sale de Shopify. Para cambiarla: ZAZI POS → Productos → el modelo → Fotos."
+      : ed.fotoShopify === "no" ? (ed.foto ? "Este color aún no tiene foto en Shopify; se usa la guardada. Ponle una en ZAZI POS (Productos → el modelo → Fotos)." : FALTA_FOTO)
+      : ed.foto ? "La foto sale de Shopify." : FALTA_FOTO;
   }
   function pintarMuestra() {
     const c = ed.colores;
@@ -833,19 +817,25 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     const estado = $("#ed-shopify-estado"), nota = $("#ed-shopify-nota");
     const poner = (si, t, n) => { estado.className = "conexion " + (si ? "si" : "no"); estado.textContent = t; nota.textContent = n; };
     if (!con) {
-      poner(false, "Sin conectar a Shopify", "Escribe o escanea el SKU de cualquier talla de este modelo y color. Después el precio y las tallas salen de Shopify.");
+      poner(false, "Sin conectar a Shopify", "Escribe o escanea el SKU de cualquier talla de este modelo y color. Después el precio, las tallas y la foto salen de Shopify.");
+      ed.fotoShopify = null; pintarFotoEditor();
       return;
     }
     const { id, color } = ed.shopify;
     poner(true, "Conectado a Shopify", "Leyendo Shopify…");
+    ed.fotoShopify = "leyendo"; pintarFotoEditor();
     let info;
     try { info = await infoShopify(id); }
-    catch (e) { if (ed.shopify && ed.shopify.id === id) nota.textContent = "No se pudo leer Shopify ahora. Revisa tu conexión."; return; }
+    catch (e) { if (ed.shopify && ed.shopify.id === id) { nota.textContent = "No se pudo leer Shopify ahora. Revisa tu conexión."; ed.fotoShopify = null; pintarFotoEditor(); } return; }
     if (!ed.shopify || ed.shopify.id !== id || ed.shopify.color !== color) return;     // cambió mientras cargaba
-    if (!info) { poner(false, "Shopify: no se encontró el producto conectado", "Ya no está publicado en la Tienda online. Conéctalo de nuevo con un SKU."); $("#ed-sku-c").hidden = false; return; }
+    const sinDatos = () => { ed.fotoShopify = null; pintarFotoEditor(); $("#ed-sku-c").hidden = false; };
+    if (!info) { poner(false, "Shopify: no se encontró el producto conectado", "Ya no está publicado en la Tienda online. Conéctalo de nuevo con un SKU."); sinDatos(); return; }
     const d = ZS.datosDe(info, color);
-    if (!d) { poner(false, "Shopify: el color " + color + " ya no está en " + info.titulo, "Conéctalo de nuevo con un SKU de este color."); $("#ed-sku-c").hidden = false; return; }
+    if (!d) { poner(false, "Shopify: el color " + color + " ya no está en " + info.titulo, "Conéctalo de nuevo con un SKU de este color."); sinDatos(); return; }
     poner(true, "Conectado a Shopify: " + info.titulo + " · " + color, resumenShopify(d));
+    if (d.foto) ed.foto = d.foto;
+    ed.fotoShopify = d.foto ? "si" : "no";
+    pintarFotoEditor();
   }
 
   async function conectarSku() {
@@ -871,13 +861,18 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     }
   }
 
-  // Lista: datos actuales de Shopify de los productos conectados (no bloquea; repinta al llegar)
+  // Lista: datos actuales de Shopify de los productos conectados y de los pendientes, con su foto (no bloquea; repinta al llegar)
   async function cargarShopify() {
     if (!ZS || !st.datos) return;
     const conectados = st.datos.productos.filter((p) => p.shopify);
-    if (!conectados.length) return;
+    const pend = st.pendientes.filter((x) => x.shopify && x.shopify.id);
+    if (!conectados.length && !pend.length) { st.vivoListo = true; return; }
     try {
-      st.vivo = await ZS.aplicar(conectados.map((p) => ({ id: p.id, nombre: p.nombre, shopify: p.shopify })));
+      const [vivo, vivoPend] = await Promise.all([
+        ZS.aplicar(conectados.map((p) => ({ id: p.id, nombre: p.nombre, shopify: p.shopify }))),
+        ZS.aplicar(pend.map((x) => ({ id: clavePend(x), nombre: x.nombre, shopify: x.shopify })))
+      ]);
+      st.vivo = vivo; st.vivoPend = vivoPend;
       st.vivoListo = true;
       pintar();
     } catch (e) { console.warn("No se pudo leer Shopify para la lista.", e); }
@@ -913,7 +908,8 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     const estilo = $("#ed-estilo").value.trim() || undefined;
     const pequeno = $("#ed-pequeno").checked || undefined;          // solo se guarda si está marcado
     if (ed.pendiente) {
-      if (!ed.foto) return errorEditor("Falta la foto. Las fotos de pendientes llegan desde ZAZI POS; sin foto no se puede publicar.");
+      if (ed.fotoShopify === "leyendo") return errorEditor("Espera un momento: se está leyendo la foto de Shopify.");
+      if (!ed.foto) return errorEditor(ed.fotoShopify === "no" ? FALTA_FOTO + " Sin foto no se puede publicar." : "No se pudo leer la foto de Shopify. Revisa tu conexión y vuelve a abrir el producto.");
       if (ed.colores.length === 1 && ed.colores[0].toUpperCase() === "#E6E6E6") return errorEditor("Elige el color del cuadrito para publicar.");
     }
     const anterior = ed.id ? porId(ed.id) : {};
@@ -955,14 +951,6 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
       foto: ed.foto,
       descripcion: CAT.descripciones ? $("#ed-desc").value.trim() : (anterior.descripcion || undefined)
     });
-    // la foto nueva toma su nombre definitivo (línea y nombre del producto) al guardar
-    if (p.foto && st.subidas.has(p.foto)) {
-      const b64 = st.subidas.get(p.foto), vista = st.vistas.get(p.foto);
-      st.subidas.delete(p.foto);
-      const ruta = nombreFoto(p.nombre, p.filtro);
-      st.subidas.set(ruta, b64); st.vistas.set(ruta, vista);
-      p.foto = ruta;
-    }
     if (ed.pendiente) { publicarPendiente(p, ed.pendiente); return; }
     reemplazar(p);
     // estilo, Mujer/Hombre y "pequeño" son del modelo: se copian a sus otros colores
@@ -978,14 +966,13 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   }
 
   /* ---------- Publicar un pendiente (enseguida, en su propio commit) ----------
-     Sale de pendientes.json y entra a productos.json con su foto, en un solo commit. */
+     Sale de pendientes.json y entra a productos.json con la dirección de su foto de Shopify, en un solo commit. */
   async function publicarPendiente(p, pend) {
     if (st.ocupado) return;
     const filtros = st.datos.filtros.some(([f]) => f === p.filtro) ? st.datos.filtros : [...st.datos.filtros, [p.filtro, p.linea]];
-    const datos = { filtros, productos: [...st.datos.productos.filter((x) => x.id !== p.id), p].sort((a, b) => a.id - b.id) };
-    const archivos = new Set(st.archivos);
-    if (p.foto) archivos.add(p.foto);
-    const r = window.ZaziValidar ? window.ZaziValidar.validar(datos, [...archivos]) : { errores: [] };
+    // de paso, las fotos de los demás productos quedan al día con Shopify
+    const { datos } = conFotosAlDia({ filtros, productos: [...st.datos.productos.filter((x) => x.id !== p.id), p].sort((a, b) => a.id - b.id) });
+    const r = window.ZaziValidar ? window.ZaziValidar.validar(datos, [...st.archivos]) : { errores: [] };
     const propios = r.errores.filter((x) => x.id === p.id || x.id === null);
     if (propios.length) return errorEditor(propios.map((x) => x.msg).join(" "));
     const boton = $("#ed-guardar");
@@ -999,10 +986,6 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
         { path: "productos.json", mode: "100644", type: "blob", content: serializar(datos) },
         { path: "pendientes.json", mode: "100644", type: "blob", content: serializarPendientes(quitarDe(st.pendientes, pend)) }
       ];
-      if (p.foto && st.subidas.has(p.foto)) {
-        const blob = await api("/git/blobs", { method: "POST", body: JSON.stringify({ content: st.subidas.get(p.foto), encoding: "base64" }) });
-        arbol.push({ path: p.foto, mode: "100644", type: "blob", sha: blob.sha });
-      }
       const nuevoArbol = await api("/git/trees", { method: "POST", body: JSON.stringify({ base_tree: st.arbol, tree: arbol }) });
       const nuevo = await api("/git/commits", { method: "POST", body: JSON.stringify({ message: "Catálogo: Publicado: " + p.nombre + "\n\nVenía de Pendientes (Nuevos modelos).\nHecho desde admin.html", tree: nuevoArbol.sha, parents: [head] }) });
       await api("/git/refs/heads/" + RAMA, { method: "PATCH", body: JSON.stringify({ sha: nuevo.sha }) });
@@ -1121,26 +1104,6 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   ["#ed-desde", "#ed-hasta", "#ed-unica"].forEach((s) => $(s).addEventListener("input", pintarTallasEditor));
   $("#ed-unica").addEventListener("change", pintarTallasEditor);
 
-  $("#ed-archivo").addEventListener("change", async (e) => {
-    const archivo = e.target.files && e.target.files[0];
-    if (!archivo || ed.pendiente) { e.target.value = ""; return; }
-    $("#ed-marco").textContent = "Preparando foto…";
-    try {
-      const foto = await procesarFoto(archivo);
-      if (ed.foto && st.subidas.has(ed.foto) && !st.datos.productos.some((p) => p.foto === ed.foto)) st.subidas.delete(ed.foto);
-      const lineaSel = $("#ed-linea").value === "__nueva" ? $("#ed-nueva").value : $("#ed-linea").value;
-      const ruta = nombreFoto($("#ed-nombre").value.trim() || autoNombre() || "producto", lineaSel);
-      st.subidas.set(ruta, foto.b64);
-      st.vistas.set(ruta, foto.url);
-      ed.foto = ruta;
-    } catch (err) {
-      avisar(err.message || "No se pudo usar esa foto. Prueba con otra.", true);
-    }
-    pintarFotoEditor();
-    e.target.value = "";
-  });
-  $("#ed-quitar-foto").addEventListener("click", () => { if (!ed.pendiente) { ed.foto = null; pintarFotoEditor(); } });
-
   $("#ed-otro-color").addEventListener("click", () => {
     const p = porId(ed.id);
     if (!p) return;
@@ -1182,14 +1145,9 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
       "\n\n" + lineas.map((l) => "- " + l).join("\n") + "\n\nHecho desde admin.html";
   }
 
-  /* Revisión antes de publicar: errores bloquean, avisos piden confirmación */
+  /* Revisión antes de publicar: errores bloquean, avisos piden confirmación (con las fotos ya al día con Shopify) */
   function revisar() {
-    const usadas = new Set(st.datos.productos.map((p) => p.foto).filter(Boolean));
-    const usadasAntes = new Set(st.orig.productos.map((p) => p.foto).filter(Boolean));
-    const archivos = new Set(st.archivos);
-    st.subidas.forEach((_, ruta) => { if (usadas.has(ruta)) archivos.add(ruta); });
-    usadasAntes.forEach((ruta) => { if (!usadas.has(ruta)) archivos.delete(ruta); });   // se borran al publicar
-    return window.ZaziValidar ? window.ZaziValidar.validar(st.datos, [...archivos]) : { errores: [], avisos: [] };
+    return window.ZaziValidar ? window.ZaziValidar.validar(conFotosAlDia(st.datos).datos, [...st.archivos]) : { errores: [], avisos: [] };
   }
   const revision = $("#revision");
   function mostrarRevision(r) {
@@ -1226,21 +1184,12 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
       const head = ref.object.sha;
       if (head !== st.head) { const e = new Error("conflicto"); e.conflicto = true; throw e; }
 
-      const usadas = new Set(st.datos.productos.map((p) => p.foto).filter(Boolean));
-      const usadasAntes = new Set(st.orig.productos.map((p) => p.foto).filter(Boolean));
-      const arbol = [{ path: "productos.json", mode: "100644", type: "blob", content: serializar(st.datos) }];
-      for (const [ruta, b64] of st.subidas) {
-        if (!usadas.has(ruta)) continue;
-        const blob = await api("/git/blobs", { method: "POST", body: JSON.stringify({ content: b64, encoding: "base64" }) });
-        arbol.push({ path: ruta, mode: "100644", type: "blob", sha: blob.sha });
-      }
-      // Las fotos que ya no usa ningún producto se borran del repositorio
-      usadasAntes.forEach((ruta) => {
-        if (!usadas.has(ruta) && st.fotos.has(ruta)) arbol.push({ path: ruta, mode: "100644", type: "blob", sha: null });
-      });
+      // de paso, la dirección de cada foto queda al día con Shopify (por si se cambió en ZAZI POS)
+      const { datos, n } = conFotosAlDia(st.datos);
+      const arbol = [{ path: "productos.json", mode: "100644", type: "blob", content: serializar(datos) }];
 
       const nuevoArbol = await api("/git/trees", { method: "POST", body: JSON.stringify({ base_tree: st.arbol, tree: arbol }) });
-      const nuevo = await api("/git/commits", { method: "POST", body: JSON.stringify({ message: mensaje(lineas), tree: nuevoArbol.sha, parents: [head] }) });
+      const nuevo = await api("/git/commits", { method: "POST", body: JSON.stringify({ message: mensaje(n ? [...lineas, "Fotos al día con Shopify: " + n] : lineas), tree: nuevoArbol.sha, parents: [head] }) });
       await api("/git/refs/heads/" + RAMA, { method: "PATCH", body: JSON.stringify({ sha: nuevo.sha }) });
       await cargar();
       pintar();

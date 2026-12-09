@@ -17,6 +17,7 @@
 <meta name="twitter:image" content="img/compartir.jpg">
 <link rel="icon" type="image/png" href="img/favicon.png">
 <script src="shopify.js" defer></script>
+<link rel="preconnect" href="https://cdn.shopify.com">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
@@ -50,7 +51,6 @@ html{scroll-behavior:smooth;scroll-padding-top:calc(var(--alto-cab) + 16px);-web
 html.bloqueado{overflow:hidden}
 body{margin:0;background:var(--papel);color:var(--tinta);font:400 1rem/1.5 var(--f-texto);-webkit-font-smoothing:antialiased}
 img{max-width:100%;display:block}
-picture{display:contents}
 h1,h2,h3,p,ul,ol,figure{margin:0}
 ul,ol{padding:0;list-style:none}
 button,input,select{font:inherit;color:inherit}
@@ -684,18 +684,17 @@ const DIAS_NUEVO = 14;
   const norm = (t) => String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   const wa = (texto) => "https://wa.me/" + TIENDA.whatsapp + (texto ? "?text=" + encodeURIComponent(texto) : "");
 
-  /* Fotos de productos: en el sitio publicado hay copias WebP de 400 y 800 px y del tamaño original (-full,
-     ~1024 px) en fotos-web/ (las crea publicar.yml). El celular baja la que le sirve según "sizes" y su pantalla;
-     si la copia no existe, se usa la original. */
-  const fotoWeb = (ruta, ancho) => "fotos-web/" + String(ruta).replace(/^fotos\//, "").replace(/\.[^./]+$/, "") + "-" + ancho + ".webp";   // ancho: 400, 800 o "full"
-  window.zaziSinWebp = (img) => {                 // la copia WebP no cargó: se quita y queda la foto original
-    img.onerror = null;
-    const s = img.parentNode && img.parentNode.querySelector("source");
-    if (s) { s.remove(); img.src = img.getAttribute("src"); }
-  };
+  /* Fotos de productos: viven en Shopify (desde el 8 dic; se ponen en ZAZI POS → Productos → Fotos). Su CDN entrega
+     cada una al ancho pedido (&width=) y en WebP o AVIF según el navegador; el celular baja la que le sirve según
+     "sizes" y su pantalla. productos.json guarda la dirección para dibujar enseguida; cuando Shopify responde, se usa
+     la foto actual de ese color (ver "Arranque"). Una foto que no es de Shopify (fotos/… de antes) va tal cual. */
+  const ANCHOS = [400, 800, 1200, 1600];
+  const esFotoShopify = (url) => /^https:\/\/cdn\.shopify\.com\//.test(String(url || ""));
+  const fotoAncho = (url, ancho) => esFotoShopify(url) ? url + (url.includes("?") ? "&" : "?") + "width=" + ancho : url;
   function fotoProducto(p, sizes, atributos) {
-    return `<picture><source type="image/webp" srcset="${esc(fotoWeb(p.foto, 400))} 400w, ${esc(fotoWeb(p.foto, 800))} 800w, ${esc(fotoWeb(p.foto, "full"))} 1024w" sizes="${sizes}">` +
-      `<img src="${esc(p.foto)}" ${atributos} onerror="zaziSinWebp(this)"></picture>`;
+    const srcset = esFotoShopify(p.foto) ? ` srcset="${ANCHOS.map((a) => esc(fotoAncho(p.foto, a)) + " " + a + "w").join(", ")}" sizes="${sizes}"` : "";
+    // si la foto ya no existe (se cambió en Shopify después de publicar), no se ve el ícono roto: Shopify trae la nueva
+    return `<img src="${esc(fotoAncho(p.foto, 800))}"${srcset} ${atributos} onerror="this.onerror=null;this.style.visibility='hidden'">`;
   }
 
   const ICONO_ZAPATILLA = '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M6 11h20l-1.6 16H7.6L6 11z"/><path d="M11 11V8a5 5 0 0 1 10 0v3"/></svg>';
@@ -1152,7 +1151,7 @@ const DIAS_NUEVO = 14;
     const scrollPrevio = modal.scrollTop;
     productoAbierto = p;
     // debajo, la foto de la tarjeta (ya está bajada): se ve al instante y la versión grande la cubre al llegar
-    $("#m-media").style.backgroundImage = p.foto ? `url("${fotoWeb(p.foto, 800)}")` : "";
+    $("#m-media").style.backgroundImage = p.foto ? `url("${fotoAncho(p.foto, 800)}")` : "";
     $("#m-media").innerHTML = p.foto
       ? fotoProducto(p, "(max-width: 720px) 100vw, 480px", `width="576" height="720" alt="${esc(nombreConColor(p))}"`)
       : `<div class="sin-foto">${ICONO_ZAPATILLA}<span>Foto próximamente</span></div>`;
