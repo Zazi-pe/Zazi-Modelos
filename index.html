@@ -1355,8 +1355,12 @@ const DIAS_NUEVO = 14;
     irAOpciones();
   }
 
+  // La ficha vuelve arriba al cerrarse, mientras aún se ve: cerrada ya no se puede mover y, al abrir otro producto,
+  // asomaba un instante la posición anterior.
+  function cerrarFicha() { modal.scrollTop = 0; modal.close(); }
+  modal.addEventListener("cancel", () => { modal.scrollTop = 0; });          // tecla Escape
   modal.addEventListener("click", (e) => {
-    if (e.target === modal || e.target.closest("[data-cerrar]")) { modal.close(); return; }
+    if (e.target === modal || e.target.closest("[data-cerrar]")) { cerrarFicha(); return; }
     if (e.target.closest("#m-sel")) { irAOpciones(); return; }
     if (e.target.closest("[data-guia]")) { if (productoAbierto) abrirGuia(productoAbierto); return; }
     const color = e.target.closest(".m-color");
@@ -1374,7 +1378,7 @@ const DIAS_NUEVO = 14;
       const elegida = $("#m-cuerpo .m-talla[aria-checked=\"true\"]");
       if (!elegida) { pedirTalla(); return; }
       agregar(productoAbierto.id, elegida.dataset.talla);
-      modal.close();
+      cerrarFicha();
       abrirCarrito();
     }
   });
@@ -1608,12 +1612,20 @@ const DIAS_NUEVO = 14;
     try { if (estado.talla) localStorage.setItem(CLAVE_TALLA, estado.talla); else localStorage.removeItem(CLAVE_TALLA); }
     catch (e) { /* sin almacenamiento */ }
   };
+  // Al cambiar un filtro con la página bajada, la lista se acorta y se veía un instante el pie de la página antes
+  // de volver. Si los resultados ya empezaron arriba de la pantalla, se salta sin animación al inicio del catálogo.
+  function alInicioCatalogo() {
+    const tope = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
+    const y = $(".cat-cabecera").getBoundingClientRect().top + scrollY - tope;
+    if (scrollY > y) scrollTo({ top: y, behavior: "instant" });
+  }
+  function refiltrar() { marcarFiltros(); pintarCatalogo(); alInicioCatalogo(); }
   $("#filtros").addEventListener("click", (e) => {
     const l = e.target.closest("[data-linea]");
     if (l) estado.linea = l.dataset.linea;
-    else if (e.target.closest("#ver-filtros")) $("#mas-filtros").hidden = !$("#mas-filtros").hidden;
+    else if (e.target.closest("#ver-filtros")) { $("#mas-filtros").hidden = !$("#mas-filtros").hidden; marcarFiltros(); pintarCatalogo(); return; }
     else return;
-    marcarFiltros(); pintarCatalogo();
+    refiltrar();
   });
   $("#mas-filtros").addEventListener("click", (e) => {
     const g = e.target.closest("[data-genero]"), est = e.target.closest("[data-estilo]");
@@ -1621,16 +1633,16 @@ const DIAS_NUEVO = 14;
     else if (est) { if (estado.estilos.has(est.dataset.estilo)) estado.estilos.delete(est.dataset.estilo); else estado.estilos.add(est.dataset.estilo); }
     else if (e.target.closest("[data-quitar-filtros]")) { estado.genero = "all"; estado.estilos.clear(); }
     else return;
-    marcarFiltros(); pintarCatalogo();
+    refiltrar();
   });
   $("#mi-talla").addEventListener("click", (e) => {
     const b = e.target.closest(".mt");
     if (!b) return;
     estado.talla = estado.talla === b.dataset.talla ? null : b.dataset.talla;      // tocar la misma la quita
-    guardarTalla(); marcarFiltros(); pintarCatalogo();
+    guardarTalla(); refiltrar();
   });
   $("#buscar").addEventListener("input", (e) => { estado.busqueda = e.target.value; pintarCatalogo(); });
-  $("#orden").addEventListener("change", (e) => { estado.orden = e.target.value; pintarCatalogo(); });
+  $("#orden").addEventListener("change", (e) => { estado.orden = e.target.value; pintarCatalogo(); alInicioCatalogo(); });
   $("#limpiar").addEventListener("click", () => {
     estado.linea = "all"; estado.genero = "all"; estado.estilos.clear(); estado.talla = null; guardarTalla();
     estado.busqueda = ""; $("#buscar").value = "";
