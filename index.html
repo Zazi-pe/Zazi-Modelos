@@ -37,6 +37,7 @@
   --linea:#E6E6E6;
   --gris:#767676;
   --fucsia:#C11A61;
+  --azul:#1D4ED8;          /* talla elegida (Mi talla): que se note sin confundirse con el fucsia de la marca */
   --alerta:#B3261E;
   --f-titulo:"Oswald","Arial Narrow","Helvetica Neue",Arial,sans-serif;
   --f-texto:"Figtree",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
@@ -132,10 +133,10 @@ h2{font-size:clamp(2rem,4.2vw,2.75rem)}
 .mt:hover{border-color:var(--tinta)}
 .mt[aria-pressed="true"]{background:var(--tinta);border-color:var(--tinta);color:#fff}
 /* Talla elegida: va primero, como "Talla 38 ✕", para que se note que el catálogo está filtrado y se pueda quitar */
-.mt.mt-elegida{display:inline-flex;align-items:center;gap:6px;padding:0 10px 0 12px;background:var(--tinta);border-color:var(--tinta);color:#fff;border-radius:999px}
+.mt.mt-elegida{display:inline-flex;align-items:center;gap:6px;padding:0 10px 0 12px;background:var(--azul);border-color:var(--azul);color:#fff;border-radius:999px}
 .mt-elegida svg{width:14px;height:14px;flex:none}
 /* Al final de la lista con talla elegida: recuerda la talla y ofrece ver todas */
-.fin-talla{display:flex;flex-direction:column;align-items:center;gap:14px;margin-top:40px;padding:28px 16px;background:var(--piedra);text-align:center}
+.fin-talla{display:flex;flex-direction:column;align-items:center;gap:14px;margin-top:40px;padding:28px 16px;background:#EEF3FF;text-align:center}
 .fin-talla p{font-weight:600}
 .herramientas{display:grid;grid-template-columns:1fr 240px;gap:10px;margin-bottom:28px}
 .campo{display:block}
@@ -1662,23 +1663,26 @@ const DIAS_NUEVO = 14;
     if (scrollY > y) scrollTo({ top: y, behavior: "instant" });
   }
   function refiltrar() { marcarFiltros(); pintarCatalogo(); alInicioCatalogo(); }
-  /* Mi talla: la subida es una animación corta (350 ms). Mientras sube, la rejilla conserva su alto anterior para que
-     la página no se acorte de golpe y asome el pie; al llegar se suelta. */
+  /* Mi talla: la página sube con el desplazamiento suave del propio navegador (el más fluido en el iPhone) y la lista
+     se cambia al llegar arriba: así no se acorta durante la subida (no asoma el pie) ni se trabaja mientras se mueve. */
   let subiendo = 0;
   function refiltrarSuave() {
     const tope = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
     const destino = $(".cat-cabecera").getBoundingClientRect().top + scrollY - tope;
-    if (scrollY <= destino || sinMovimiento()) { subiendo++; $("#rejilla").style.minHeight = ""; refiltrar(); return; }
-    const rejilla = $("#rejilla"), desde = scrollY, inicio = performance.now(), vuelta = ++subiendo;
-    rejilla.style.minHeight = rejilla.offsetHeight + "px";
-    marcarFiltros(); pintarCatalogo();
-    const paso = (t) => {
-      if (vuelta !== subiendo) return;                                   // otro toque empezó otra subida
-      const k = Math.min((t - inicio) / 350, 1), e = 1 - Math.pow(1 - k, 3);
-      scrollTo({ top: desde + (destino - desde) * e, behavior: "instant" });
-      if (k < 1) requestAnimationFrame(paso); else rejilla.style.minHeight = "";
+    const vuelta = ++subiendo;
+    if (scrollY <= destino + 2 || sinMovimiento()) { refiltrar(); return; }
+    marcarFiltros();                                                     // la talla elegida se ve al instante
+    let listo = false;
+    const llegar = () => {
+      if (vuelta !== subiendo) { removeEventListener("scrollend", llegar); return; }   // otro toque empezó otra subida
+      if (listo) return;
+      listo = true;
+      removeEventListener("scrollend", llegar);
+      pintarCatalogo();
     };
-    requestAnimationFrame(paso);
+    if ("onscrollend" in window) addEventListener("scrollend", llegar);
+    setTimeout(llegar, 900);                                             // por si el navegador no avisa al terminar
+    scrollTo({ top: destino, behavior: "smooth" });
   }
   $("#filtros").addEventListener("click", (e) => {
     const l = e.target.closest("[data-linea]");
