@@ -16,7 +16,8 @@
   const VERSION = "2026-10";
   const URL_API = "https://" + TIENDA + "/api/" + VERSION + "/graphql.json";
   const POR_CONSULTA = 3;                            // productos por consulta (límite de complejidad sin token)
-  const ESPERA = 6000;                               // si Shopify no responde en 6 s, se usan los datos guardados
+  const ESPERA = 6000;                               // si Shopify no responde en 6 s, esa consulta falla
+  const REINTENTOS = [1000, 3000];                   // una consulta que falla se repite tras 1 s y tras 3 s
 
   const norm = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
   const gid = (id) => "gid://shopify/Product/" + id;
@@ -41,6 +42,13 @@
     }
   }
 
+  const pausa = (ms) => new Promise((ok) => setTimeout(ok, ms));
+  async function conReintentos(hacer) {
+    for (let i = 0; ; i++) {
+      try { return await hacer(); } catch (e) { if (i >= REINTENTOS.length) throw e; await pausa(REINTENTOS[i]); }
+    }
+  }
+
   // Color y talla de una variante (por el nombre de la opción, nunca por el título)
   function opciones(lista) {
     const r = { color: "", talla: "" };
@@ -62,14 +70,20 @@
   }`;
 
   /* ids (números como texto) -> Map(id -> { id, titulo, variantes: [{ color, talla, disponible, precio, foto }] })
-     Los productos que no están publicados en la Tienda online no aparecen. */
-  async function productos(ids) {
+     Los productos que no están publicados en la Tienda online no aparecen.
+     Cada consulta (POR_CONSULTA productos) se reintenta si falla. Sin { parcial: true }, si alguna sigue fallando
+     falla todo; con { parcial: true } se devuelve lo que sí llegó y mapa.fallidos (Set de ids de Shopify sin respuesta). */
+  async function productos(ids, modo) {
     const unicos = [...new Set((ids || []).map(String).filter((id) => /^\d+$/.test(id)))];
     const grupos = [];
     for (let i = 0; i < unicos.length; i += POR_CONSULTA) grupos.push(unicos.slice(i, i + POR_CONSULTA));
-    const respuestas = await Promise.all(grupos.map((g) => graphql(CONSULTA_PRODUCTOS, { ids: g.map(gid) })));
+    const resultados = await Promise.allSettled(grupos.map((g) => conReintentos(() => graphql(CONSULTA_PRODUCTOS, { ids: g.map(gid) }))));
+    const fallo = resultados.find((r) => r.status === "rejected");
+    if (fallo && !(modo && modo.parcial)) throw fallo.reason;
     const mapa = new Map();
-    respuestas.forEach((d) => ((d && d.nodes) || []).forEach((n) => {
+    mapa.fallidos = new Set();
+    resultados.forEach((r, i) => { if (r.status === "rejected") grupos[i].forEach((id) => mapa.fallidos.add(id)); });
+    resultados.forEach((r) => ((r.status === "fulfilled" && r.value && r.value.nodes) || []).forEach((n) => {
       if (!n || !n.id) return;
       mapa.set(numero(n.id), {
         id: numero(n.id),
@@ -117,13 +131,16 @@
   /* Pone el precio, las tallas, las agotadas y la foto de Shopify en los productos conectados.
      Los que no se encuentran en Shopify se quedan con los datos de productos.json (un color sin foto en Shopify
      también se queda con la foto guardada).
-     Devuelve Map(id del catálogo -> datos aplicados). */
-  async function aplicar(lista) {
+     Devuelve Map(id del catálogo -> datos aplicados). Con { parcial: true } (la tienda), una consulta que no respondió
+     no hace fallar a las demás: sus productos quedan en aplicados.fallidos (Set de ids del catálogo). */
+  async function aplicar(lista, modo) {
     const conectados = (lista || []).filter((p) => p && p.shopify && p.shopify.id);
     const aplicados = new Map();
+    aplicados.fallidos = new Set();
     if (!conectados.length) return aplicados;
-    const mapa = await productos(conectados.map((p) => p.shopify.id));
+    const mapa = await productos(conectados.map((p) => p.shopify.id), modo);
     conectados.forEach((p) => {
+      if (mapa.fallidos.has(String(p.shopify.id))) { aplicados.fallidos.add(p.id); return; }
       const d = datosDe(mapa.get(String(p.shopify.id)), p.shopify.color);
       if (!d) { console.warn("Shopify: no se encontró " + p.nombre + " (" + p.shopify.id + ", " + p.shopify.color + "); se usan los datos guardados."); return; }
       p.precio = d.precio;

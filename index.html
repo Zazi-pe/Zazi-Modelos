@@ -722,10 +722,13 @@ const DIAS_NUEVO = 14;
   // cuando Shopify responde, se actualizan precio, tallas y agotadas (ver "Arranque").
   // Mientras tanto no se puede elegir talla, añadir ni enviar el pedido de un producto conectado:
   // así nadie compra con un precio o una talla que ya cambió.
-  let stockShopify = PRODUCTOS.some((p) => p.shopify) ? "verificando" : "listo";   // verificando | listo | fallo
-  const sinConfirmar = new Set();          // conectados cuyo stock no se pudo confirmar (se usa lo guardado)
-  const verificando = (p) => !!(p && p.shopify && stockShopify === "verificando");
-  const stockNoConfirmado = (p) => !!(p && p.shopify && (stockShopify === "fallo" || sinConfirmar.has(p.id)));
+  // Si Shopify no responde (tras reintentar), se vende con lo guardado, la ficha lo dice con una nota suave y se
+  // vuelve a intentar solo (cada 20 s, al volver a la pestaña y al recuperar la conexión). Ver "Arranque".
+  const enVerificacion = new Set(PRODUCTOS.filter((p) => p.shopify).map((p) => p.id));   // consultando Shopify
+  const sinConfirmar = new Set();          // Shopify no respondió por ellos: se usa lo guardado y se reintenta
+  const noEncontrados = new Set();         // Shopify respondió, pero ese producto o color no está publicado
+  const verificando = (p) => !!(p && p.shopify && enVerificacion.has(p.id));
+  const stockNoConfirmado = (p) => !!(p && p.shopify && (sinConfirmar.has(p.id) || noEncontrados.has(p.id)));
 
   // linea: marca o categoría (chips de arriba); genero: "all" | "mujer" | "hombre"; talla: Mi talla (se recuerda);
   // eleccion: color elegido en cada tarjeta
@@ -1162,7 +1165,7 @@ const DIAS_NUEVO = 14;
     const nota = p.estado === "agotado" ? '<p class="m-nota">Agotado por ahora.</p>'
       : p.estado === "proximamente" ? '<p class="m-nota">Este modelo llega pronto.</p>'
       : soloConsulta ? '<p class="m-nota">Escríbenos por WhatsApp y te confirmamos tallas y disponibilidad.</p>'
-      : stockNoConfirmado(p) ? '<p class="m-nota">No pudimos confirmar el stock en este momento; te lo confirmamos por WhatsApp.</p>' : "";
+      : stockNoConfirmado(p) && !verificando(p) ? '<p class="m-nota">Te confirmamos la talla por WhatsApp al recibir tu pedido.</p>' : "";
     const enEspera = verificando(p);
 
     // Colores del mismo modelo (misma línea y modelo), en el mismo orden que en la tarjeta
@@ -1612,18 +1615,13 @@ const DIAS_NUEVO = 14;
      shopify.js se carga con defer: si aún no está, se espera a que termine de leerse la página. */
   const shopifyListo = () => window.ZaziShopify ? Promise.resolve() :
     new Promise((ok) => document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", ok, { once: true }) : ok());
-  if (stockShopify === "verificando") {
-    let aplicados = new Map();
-    try {
-      await shopifyListo();
-      if (!window.ZaziShopify) throw new Error("shopify.js no cargó");
-      aplicados = await window.ZaziShopify.aplicar(PRODUCTOS);
-      PRODUCTOS.forEach((p) => { if (p.shopify && !aplicados.has(p.id)) sinConfirmar.add(p.id); });
-      stockShopify = "listo";
-    } catch (e) {
-      console.warn("No se pudo leer Shopify; se usan los datos guardados.", e);
-      stockShopify = "fallo";                                       // se vende con lo guardado, avisando en la ficha
-    }
+  const REVISAR_CADA = 20000;            // con stock sin confirmar, se vuelve a intentar cada 20 s
+  const VIGENCIA = 2 * 60 * 1000;         // al volver a una pestaña vieja (2 min o más), se vuelve a leer el stock
+  let consultando = false, ultimaLectura = 0, relojShopify = null;
+  const tallaAbierta = () => { const b = $("#m-cuerpo .m-talla[aria-checked=\"true\"]"); return b ? b.dataset.talla : null; };
+
+  // Repinta lo que depende del stock; la ficha abierta se actualiza sin cerrarse y conserva la talla elegida
+  function refrescar(talla) {
     calcularEstados();
     armarModelos();                                                  // orden de colores y tallas con el stock real
     pintarFiltros();
@@ -1632,11 +1630,55 @@ const DIAS_NUEVO = 14;
     if (estado.carrito.length !== antes) guardarCarrito();
     pintarCatalogo();
     pintarCarrito();
-    if (modal.open && productoAbierto) {                             // la ficha abierta se actualiza sin cerrarse
-      const elegida = $("#m-cuerpo .m-talla[aria-checked=\"true\"]");
-      abrirProducto(productoAbierto.id, { talla: elegida ? elegida.dataset.talla : null, mantenerScroll: true });
-    }
+    if (modal.open && productoAbierto) abrirProducto(productoAbierto.id, { talla: tallaAbierta() || talla || null, mantenerScroll: true });
   }
+
+  /* Lee de Shopify los productos con esos ids. bloquear: mientras tanto quedan en "Verificando stock…"
+     (al volver a la pestaña o recuperar la conexión); sin bloquear, el reintento cada 20 s no molesta al cliente. */
+  async function leerShopify(ids, bloquear) {
+    if (consultando) return;
+    const lista = PRODUCTOS.filter((p) => p.shopify && ids.has(p.id));
+    if (!lista.length) return;
+    consultando = true;
+    clearTimeout(relojShopify);
+    const talla = tallaAbierta();
+    if (bloquear) {
+      lista.forEach((p) => enVerificacion.add(p.id));
+      pintarCarrito();
+      if (modal.open && productoAbierto && enVerificacion.has(productoAbierto.id)) abrirProducto(productoAbierto.id, { talla, mantenerScroll: true });
+    }
+    let aplicados = null;
+    try {
+      await shopifyListo();
+      if (!window.ZaziShopify) throw new Error("shopify.js no cargó");
+      aplicados = await window.ZaziShopify.aplicar(lista, { parcial: true });
+    } catch (e) {
+      console.warn("No se pudo leer Shopify; se usan los datos guardados.", e);
+    }
+    lista.forEach((p) => {
+      enVerificacion.delete(p.id);
+      if (!aplicados || aplicados.fallidos.has(p.id)) { sinConfirmar.add(p.id); return; }   // se vende con lo guardado
+      sinConfirmar.delete(p.id);
+      if (aplicados.has(p.id)) noEncontrados.delete(p.id); else noEncontrados.add(p.id);
+    });
+    if (aplicados && aplicados.size) ultimaLectura = Date.now();
+    consultando = false;
+    refrescar(talla);
+    if (sinConfirmar.size) relojShopify = setTimeout(() => leerShopify(new Set(sinConfirmar), false), REVISAR_CADA);
+  }
+
+  // Una pestaña vieja que se vuelve a mirar (o que el navegador restaura) lee el stock otra vez
+  const todos = () => new Set(PRODUCTOS.filter((p) => p.shopify).map((p) => p.id));
+  function alVolver() {
+    if (document.visibilityState !== "visible") return;
+    if (sinConfirmar.size) leerShopify(new Set(sinConfirmar), true);
+    else if (ultimaLectura && Date.now() - ultimaLectura >= VIGENCIA) leerShopify(todos(), true);
+  }
+  document.addEventListener("visibilitychange", alVolver);
+  window.addEventListener("pageshow", (e) => { if (e.persisted) alVolver(); });
+  window.addEventListener("online", () => { if (sinConfirmar.size) leerShopify(new Set(sinConfirmar), true); });
+
+  if (enVerificacion.size) await leerShopify(new Set(enVerificacion), false);   // al abrir ya están en espera
 })();
 
 </script>
