@@ -402,7 +402,10 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   #como-comprar{padding-top:8px}
   .herramientas{grid-template-columns:minmax(0,1fr) 148px;gap:8px;margin-bottom:20px}
   #orden{font-size:.875rem;padding-left:10px;padding-right:30px;background-position:right 10px center}
-  .rejilla{grid-template-columns:repeat(2,1fr);gap:28px 10px}
+  /* Fotos de borde a borde con una separación mínima (como Gymshark); cuadritos y textos siguen con margen */
+  .rejilla{grid-template-columns:repeat(2,1fr);gap:28px 4px;margin:0 -16px}
+  .card-colores{padding:0 12px}
+  .card-cuerpo{padding:8px 12px 0}
   .contacto-in{padding:56px 16px}
   .wa-flotante span{display:none}
   .wa-flotante{width:52px;height:52px;padding:0;justify-content:center}
