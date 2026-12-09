@@ -870,7 +870,16 @@ const DIAS_NUEVO = 14;
 
   /* ---------- Filtros: marca o categoría (chips de arriba), Mi talla y, dentro de "Filtros", Mujer / Hombre y estilo ---------- */
   const CLAVE_TALLA = "zazi-mi-talla";                             // la misma en los dos catálogos
-  try { estado.talla = localStorage.getItem(CLAVE_TALLA) || null; } catch (e) { /* sin almacenamiento */ }
+  /* "Mi talla" se olvida si el cliente no ha mirado la tienda en 2 horas (al volver otro día o a una pestaña vieja):
+     si no, el catálogo seguiría mostrando solo esa talla aunque ya no se acuerde de haberla elegido. */
+  const CLAVE_VISTO = "zazi-visto", OLVIDAR_TALLA = 2 * 60 * 60 * 1000;
+  const marcarVisto = () => { try { localStorage.setItem(CLAVE_VISTO, String(Date.now())); } catch (e) { /* sin almacenamiento */ } };
+  try {
+    const visto = Number(localStorage.getItem(CLAVE_VISTO)) || 0;
+    if (Date.now() - visto < OLVIDAR_TALLA) estado.talla = localStorage.getItem(CLAVE_TALLA) || null;
+    else localStorage.removeItem(CLAVE_TALLA);
+  } catch (e) { /* sin almacenamiento */ }
+  marcarVisto();
   const GENEROS = [["mujer", "Mujer"], ["hombre", "Hombre"]];
   const esDeGenero = (p, g) => p.genero === g || p.genero === "unisex";   // unisex sale en los dos
   const ICONO_FILTROS = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2 4h12M4.5 8h7M7 12h2"/></svg>';
@@ -1739,13 +1748,20 @@ const DIAS_NUEVO = 14;
 
   // Una pestaña vieja que se vuelve a mirar (o que el navegador restaura) lee el stock otra vez
   const todos = () => new Set(PRODUCTOS.filter((p) => p.shopify).map((p) => p.id));
+  let ocultaDesde = 0;
   function alVolver() {
-    if (document.visibilityState !== "visible") return;
+    if (document.visibilityState !== "visible") { ocultaDesde = Date.now(); marcarVisto(); return; }
+    if (ocultaDesde && Date.now() - ocultaDesde >= OLVIDAR_TALLA && estado.talla) {
+      estado.talla = null; guardarTalla(); marcarFiltros(); pintarCatalogo();      // pestaña vieja: "Mi talla" se olvida
+    }
+    ocultaDesde = 0;
+    marcarVisto();
     if (sinConfirmar.size) leerShopify(new Set(sinConfirmar), true);
     else if (ultimaLectura && Date.now() - ultimaLectura >= VIGENCIA) leerShopify(todos(), true);
   }
   document.addEventListener("visibilitychange", alVolver);
   window.addEventListener("pageshow", (e) => { if (e.persisted) alVolver(); });
+  window.addEventListener("pagehide", () => { ocultaDesde = Date.now(); marcarVisto(); });
   window.addEventListener("online", () => { if (sinConfirmar.size) leerShopify(new Set(sinConfirmar), true); });
 
   if (enVerificacion.size) await leerShopify(new Set(enVerificacion), false);   // al abrir ya están en espera
