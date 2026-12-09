@@ -1629,6 +1629,24 @@ const DIAS_NUEVO = 14;
     if (scrollY > y) scrollTo({ top: y, behavior: "instant" });
   }
   function refiltrar() { marcarFiltros(); pintarCatalogo(); alInicioCatalogo(); }
+  /* Mi talla: la subida es una animación corta (350 ms). Mientras sube, la rejilla conserva su alto anterior para que
+     la página no se acorte de golpe y asome el pie; al llegar se suelta. */
+  let subiendo = 0;
+  function refiltrarSuave() {
+    const tope = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
+    const destino = $(".cat-cabecera").getBoundingClientRect().top + scrollY - tope;
+    if (scrollY <= destino || sinMovimiento()) { subiendo++; $("#rejilla").style.minHeight = ""; refiltrar(); return; }
+    const rejilla = $("#rejilla"), desde = scrollY, inicio = performance.now(), vuelta = ++subiendo;
+    rejilla.style.minHeight = rejilla.offsetHeight + "px";
+    marcarFiltros(); pintarCatalogo();
+    const paso = (t) => {
+      if (vuelta !== subiendo) return;                                   // otro toque empezó otra subida
+      const k = Math.min((t - inicio) / 350, 1), e = 1 - Math.pow(1 - k, 3);
+      scrollTo({ top: desde + (destino - desde) * e, behavior: "instant" });
+      if (k < 1) requestAnimationFrame(paso); else rejilla.style.minHeight = "";
+    };
+    requestAnimationFrame(paso);
+  }
   $("#filtros").addEventListener("click", (e) => {
     const l = e.target.closest("[data-linea]");
     if (l) estado.linea = l.dataset.linea;
@@ -1648,7 +1666,7 @@ const DIAS_NUEVO = 14;
     const b = e.target.closest(".mt");
     if (!b) return;
     estado.talla = estado.talla === b.dataset.talla ? null : b.dataset.talla;      // tocar la misma la quita
-    guardarTalla(); refiltrar();
+    guardarTalla(); refiltrarSuave();
   });
   $("#buscar").addEventListener("input", (e) => { estado.busqueda = e.target.value; pintarCatalogo(); });
   $("#orden").addEventListener("change", (e) => { estado.orden = e.target.value; pintarCatalogo(); alInicioCatalogo(); });
