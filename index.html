@@ -422,6 +422,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   .modal-in{grid-template-columns:1fr}
   .modal-media img{height:auto;aspect-ratio:auto;object-fit:contain}
   .modal-media .sin-foto{aspect-ratio:4/5}
+  .modal-media.fija img{height:100%;object-fit:contain}     /* cambio de color: la foto nueva ocupa el alto de la anterior hasta llegar */
   .modal-cuerpo{--pad-m:20px;padding:22px var(--pad-m) calc(108px + env(safe-area-inset-bottom,0px))}
   .m-nombre{padding-right:0}          /* «Cerrar» queda sobre la foto */
   /* Un solo botón que flota abajo con margen a los lados, siempre visible (también sobre la foto) */
@@ -1255,10 +1256,31 @@ const DIAS_NUEVO = 14;
     const scrollPrevio = modal.scrollTop;
     productoAbierto = p;
     // debajo, la foto de la tarjeta (ya está bajada): se ve al instante y la versión grande la cubre al llegar
-    $("#m-media").style.backgroundImage = p.foto ? `url("${fotoAncho(p.foto, 800)}")` : "";
-    $("#m-media").innerHTML = p.foto
+    /* Al cambiar de color con la ficha bajada, la foto conserva el alto de la anterior hasta que llega la nueva (si no,
+       mientras carga mide 4:5, el texto sube y luego baja). Al llegar se suelta y, si su alto es otro, se corrige el
+       desplazamiento para que el cliente siga viendo lo mismo. */
+    const media = $("#m-media");
+    const altoPrevio = opciones.mantenerScroll && modal.open ? media.offsetHeight : 0;
+    media.style.height = altoPrevio ? altoPrevio + "px" : "";
+    media.classList.toggle("fija", altoPrevio > 0);
+    media.style.backgroundImage = p.foto ? `url("${fotoAncho(p.foto, 800)}")` : "";
+    media.innerHTML = p.foto
       ? fotoProducto(p, "(max-width: 720px) 100vw, 480px", `width="576" height="720" alt="${esc(nombreConColor(p))}"`)
       : `<div class="sin-foto">${ICONO_ZAPATILLA}<span>Foto próximamente</span></div>`;
+    const img = $("img", media);
+    if (altoPrevio && img) {
+      const soltar = () => {
+        if (media.firstElementChild !== img || !media.classList.contains("fija")) return;   // ya se cambió otra vez
+        const cuerpo = $("#m-cuerpo"), antes = cuerpo.getBoundingClientRect().top;
+        media.style.height = ""; media.classList.remove("fija");
+        // el texto queda donde estaba (el navegador ya pudo ajustar solo si la ficha llegó a su final)
+        const dif = cuerpo.getBoundingClientRect().top - antes;
+        if (dif && modal.scrollTop > 0) modal.scrollTop += dif;
+        actualizarBarra();
+      };
+      if (img.complete && img.naturalWidth) requestAnimationFrame(soltar);
+      else { img.addEventListener("load", soltar, { once: true }); img.addEventListener("error", soltar, { once: true }); }
+    } else { media.style.height = ""; media.classList.remove("fija"); }
 
     const hayTallas = tallasDe(p).length > 0;
     const puedeAgregar = p.estado === "disponible" && hayTallas;
