@@ -16,7 +16,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="img/compartir.jpg">
 <link rel="icon" type="image/png" href="img/favicon.png">
-<script src="shopify.js" defer></script>
+<script src="shopify.js?v=2" defer></script>
 <link rel="preconnect" href="https://cdn.shopify.com">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1655,15 +1655,17 @@ const DIAS_NUEVO = 14;
     } catch (e) {
       console.warn("No se pudo leer Shopify; se usan los datos guardados.", e);
     }
+    // Pase lo que pase, ningún producto se queda en "Verificando stock…" (también con un shopify.js viejo en caché)
+    const fallidos = (aplicados && aplicados.fallidos) || new Set();
     lista.forEach((p) => {
       enVerificacion.delete(p.id);
-      if (!aplicados || aplicados.fallidos.has(p.id)) { sinConfirmar.add(p.id); return; }   // se vende con lo guardado
+      if (!aplicados || fallidos.has(p.id)) { sinConfirmar.add(p.id); return; }   // se vende con lo guardado
       sinConfirmar.delete(p.id);
       if (aplicados.has(p.id)) noEncontrados.delete(p.id); else noEncontrados.add(p.id);
     });
     if (aplicados && aplicados.size) ultimaLectura = Date.now();
     consultando = false;
-    refrescar(talla);
+    try { refrescar(talla); } catch (e) { console.warn("No se pudo repintar tras leer Shopify.", e); }
     if (sinConfirmar.size) relojShopify = setTimeout(() => leerShopify(new Set(sinConfirmar), false), REVISAR_CADA);
   }
 
