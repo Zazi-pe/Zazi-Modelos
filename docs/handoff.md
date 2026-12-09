@@ -28,7 +28,7 @@ It replaces the older handoffs (`ZAZI_handoff.md`, `ZAZImodels-handoff.md` and t
 - **Don't add things he didn't ask for.** Copy and reuse existing code and design rather than reinventing.
 - **Tools:** since Nov 2026 he works with **Claude Code** (Code tab of the Claude desktop app, Environment: Local; since Nov 25 the `claude` CLI is also installed in `~/.local/bin`, on the PATH via `~/.zshrc`; start it from `~/ClaudeCode/Zazi-pe`, never from the home folder). Plugins/skills on his Mac: **claude-seo** (SEO audits; its Python runtime and Chromium live in `~/Library/Application Support/claude-seo/`) and **Impeccable** (design critique/polish; its design-check hook runs after UI edits). The repos are cloned on his MacBook in `~/ClaudeCode/Zazi-pe/` (`Zazi/`, `Zazi-Modelos/`, `Etiquetas/`). Claude edits the files directly, runs the checks and tests, then commits and pushes with Git. The old chat workarounds (GitHub connector, zips to upload by hand, byte-for-byte checks against GitHub) are no longer needed.
 - **Pushing:** small changes can be committed and pushed directly, no approval needed; he tests afterwards and asks for adjustments. Big changes: plan first and get his OK.
-- **Photos:** the admin adds product photos from the camera roll and names them itself. Stefano keeps his original photos on his laptop. If photo files are added another way, follow the naming rules in section 2.
+- **Photos (since Dec 8): every product photo lives in Shopify**, one per color (on all sizes of that color). They are added or changed only in **ZAZI POS** (Nuevos modelos when a model is created; **Productos → the model → Fotos** to add or replace one later). The catalogs only show them; the admin no longer uploads, crops or deletes photos. Stefano keeps his original photos on his laptop; photos should be shot vertical (about 4:5): Shopify keeps them as uploaded and the store crops them to fit.
 - **Testing:** he tests on his iPhone (Brave/Safari) and MacBook. Give short test checklists.
 - **Showcases / comparisons (Nov 26, his request):** when he asks for a *showcase* or a *comparison* ("show me how it would look", "compare before/after"), build the **local side-by-side phone showcase** described in section 7 and let him decide before anything is pushed. Not when he asks for changes to be pushed right away: then build, test and push as usual.
 - **Never block a sale:** nothing in the checkout is required; missing data is only marked in red (his rule, Nov 26). The Yape QR stays visible so customers can pay right away.
@@ -52,7 +52,7 @@ It replaces the older handoffs (`ZAZI_handoff.md`, `ZAZImodels-handoff.md` and t
 
 - Both repos are public, on branch `main`. The account is `Zazi-pe`.
 - **Deploy (both repos):** Settings → Pages → Source = **GitHub Actions**. Every push to `main` runs `.github/workflows/publicar.yml`, in **two jobs** (since Nov 20):
-  1. `armar`: checkout; `node validar.js` (on errors it stops, and **the last good version stays online**); copy `index.html admin.html productos.json validar.js shopify.js` plus `fotos/` and `img/` into `_site/`; make the WebP copies of the photos (section 4); `configure-pages@v5`; `upload-pages-artifact@v3`.
+  1. `armar`: checkout; `node validar.js` (on errors it stops, and **the last good version stays online**); copy `index.html admin.html productos.json validar.js shopify.js` plus `img/` (and `fotos/` only if an old one were left) into `_site/`; `configure-pages@v5`; `upload-pages-artifact@v3`.
   2. `publicar` (needs `armar`): `deploy-pages@v4`. In a single job, deploy-pages intermittently failed with "No artifacts named github-pages" (actions/deploy-pages#451; re-running didn't fix it), hence the split.
 - After editing the workflow, check the shell of each `run:` step (extract it and run `bash -n`): a missing closing quote once broke both deploys (Nov 20).
 - **Timing:** the site updates about 1–2 minutes after a commit. Runs are visible in each repo's Actions tab.
@@ -69,16 +69,13 @@ ESTRUCTURA.md                    short structure reference (Spanish); same in bo
 CLAUDE.md                        rules for Claude Code; same content in both except the first lines
 docs/handoff.md                  this document; same in both
 productos.json                   catalog data; DIFFERENT per repo
-pendientes.json                  products waiting for swatch review (photo comes from ZAZI POS), written by Nuevos modelos; may not exist; DIFFERENT per repo
-fotos/                           product photos; different per repo
+pendientes.json                  products waiting for swatch review (their photo is the Shopify one), written by ZAZI POS Nuevos modelos; may not exist; DIFFERENT per repo
 img/                             favicon.png, logo-zazi.png, logo-zazi-blanco.png, yape-qr.jpg (same in both);
                                  compartir.jpg (link preview, 1200×630; DIFFERENT per repo)
 ```
 
 - **Local only (git-excluded via `.git/info/exclude`):** `Zazi/zazi-pe.github.io-audit/` (SEO audit report and raw data) and `.impeccable/` (design-checker ignores) in both repos.
-- **Zazi `fotos/`:** the original 23 photos in a flat folder, with legacy names such as `fotos/anda-260x-celeste.jpeg`. Some names have accents (`you-cápsula-blanco-rosa.jpeg`, `you-deportivo-blanco-marrón.jpeg`, `i-run-horizon-marrón-crema.jpeg`); they work, but don't rename them without updating `productos.json`.
-- **Modelos `fotos/`:** `fotos/botines/botin-pasador-marron.jpeg`.
-- **New photos from the admin** go to `fotos/<filtro>/<slug>.jpg` in both.
+- **No `fotos/` folder (Dec 8):** the photos moved to Shopify (see section 4, "Photos from Shopify"); the old files are only in Git history. Earlier names had accents (`you-cápsula-blanco-rosa.jpeg`), which is why the move pulled them by their exact repo address.
 - **No longer exist** (removed in the unification): Modelos `config.json` and `scripts/generar-productos.js` (the old photo-driven generator), and Zazi's embedded data and base64 images.
 - **Rule for code changes:** `index.html`, `admin.html`, `validar.js`, `shopify.js`, `publicar.yml` and `ESTRUCTURA.md` must stay **byte-identical in both repos**. Any change goes to both, verified with `cmp` before pushing.
 
@@ -117,7 +114,7 @@ Written by the admin. Each product is on one line, with keys in a fixed order.
 | `estado` | `disponible`, `agotado` or `proximamente`. If every size is sold out, the store shows "agotado". |
 | `nuevo` | Absent = automatic (shows "Nuevo" for `DIAS_NUEVO` = 14 days after `creado`). `"si"` or `"no"` forces it. Set from the admin (Automático / Sí / No). |
 | `creado` | Date the product was added, `YYYY-MM-DD`, set by the admin in Lima time. It controls the "Nuevos" sort, "Nuevo", and the **vitrina (automatic: the newest product with a photo)**. |
-| `foto` | Path in the repo. |
+| `foto` | Address of the color's photo in Shopify (`https://cdn.shopify.com/s/files/…?v=…`). Written by the admin on publish (from Shopify, refreshed for every connected product on each publish). The store draws with it at once and swaps in Shopify's current photo when Shopify answers. An old repo path (`fotos/…`) still works but only warns. |
 | `descripcion` | Shown only where the site setting `descripciones` is on (Zazi). |
 
 **`filtros`:**
@@ -153,7 +150,7 @@ There is **no `vitrina` field** anymore; the vitrina is always automatic.
 
 **Second script (logic, an async IIFE):**
 - **Shopify (Nov 20, render first):** the store draws the showcase, catalog and cart **right away with the values saved in `productos.json`**, then calls `ZaziShopify.aplicar(PRODUCTOS)` (from `shopify.js`, loaded with `defer`; the code waits for `DOMContentLoaded` if it isn't there yet). When Shopify answers it recomputes "agotado" (`calcularEstados()`, from each product's saved `_estadoGuardado`), drops cart lines whose size sold out, redraws the catalog and cart, and refreshes an open product view keeping the chosen size. **Stefano's rule (Nov 20): the saved data can be shown, but buying waits for Shopify.** While Shopify is being checked (`stockShopify = "verificando"`), a connected product's sizes are disabled with a soft look (class `verificando`, not the sold-out strike), the button says "Verificando stock…", and in the cart "Continuar con el pago" and "Enviar pedido por WhatsApp" are disabled with the same text (the submit handler also refuses). When Shopify answers (`listo`), everything unlocks with the real data. If Shopify fails or takes over 6 s (`fallo`), or a connected product isn't found there (`sinConfirmar`), buying unlocks with the saved data and the product view shows "No pudimos confirmar el stock en este momento; te lo confirmamos por WhatsApp." (so a Shopify outage never blocks sales). Products not connected to Shopify are never locked. Before Nov 20 the page waited for Shopify before drawing anything.
-- **Lighter photos (Nov 20):** `publicar.yml` installs `webp` and runs `cwebp -q 82 -m 6 -sharp_yuv -resize 400|800` plus a full-size copy at `-q 85` on every photo into `_site/fotos-web/<same path>-400.webp`, `-800.webp` and `-full.webp` (srcset declares it as `1024w`; quality 75 and a max of 800 px looked pixelated on 3x iPhones, fixed Nov 20) (only in the published site, not in the repo). The store wraps product photos in `<picture>` (`fotoProducto()`, `picture{display:contents}` so the CSS is unchanged) with a WebP `srcset` and `sizes` per place: cards `(max-width: 720px) 50vw, 300px`, showcase `(max-width: 960px) 100vw, 470px`, product view `(max-width: 720px) 100vw, 480px`, cart `96px`. If a WebP copy is missing (local testing, or a conversion failed), `zaziSinWebp()` removes the `<source>` and the original photo shows.
+- **Photos from Shopify (Dec 8; replaced the Nov 20 WebP copies):** `fotoProducto()` gives a plain `<img>` with `srcset` of Shopify CDN sizes `&width=400/800/1200/1600` (the CDN never enlarges, and sends WebP or AVIF by itself, checked Dec 8) and the same `sizes` per place as before: cards `(max-width: 720px) 50vw, 300px`, showcase `360px`, product view `(max-width: 720px) 100vw, 480px` (its background is the `&width=800` version, already cached from the card), cart `96px`. `<link rel="preconnect" href="https://cdn.shopify.com">` in the head. `shopify.js` now also reads each variant's `image { url }` (still 3 products per query) and `aplicar()` puts the color's current photo in `p.foto`, so a photo replaced in ZAZI POS shows on the next visit even before the admin republishes; a color with no Shopify photo keeps the saved one. If a saved address no longer exists (photo replaced and the old one deleted), the image hides itself (`onerror`) until Shopify's answer redraws the card. The `fotos-web/` WebP step, `<picture>` and `zaziSinWebp()` are gone. Quality can't be set on Shopify's CDN; it was compared with the old q82 WebP before the switch (section 10).
 - **Showcase photo** (`pintarVitrina`, the likely LCP image on phones) has `fetchpriority="high"`; cards keep `loading="lazy"`, `decoding="async"` and `width`/`height`. Fonts: every loaded weight is used (checked Nov 20), so none were trimmed.
 - **Loading:** `fetch("productos.json?v="+Date.now(), {cache:"no-store"})`. If the load fails, it shows "No pudimos cargar el catálogo…" plus a WhatsApp button; with no products, it shows "Estamos preparando el catálogo…".
 - **"Nuevo":** forced by `nuevo` "si"/"no", otherwise within 14 days of `creado`.
@@ -191,7 +188,7 @@ There is **no `vitrina` field** anymore; the vitrina is always automatic.
 
 ## 5. Admin: `admin.html` (shared, about 50 KB)
 
-**Purpose:** a phone-first panel to edit `productos.json` and photos directly in GitHub, so Stefano no longer needs Claude or code for routine changes.
+**Purpose:** a phone-first panel to edit `productos.json` directly in GitHub, so Stefano no longer needs Claude or code for routine changes. Photos are not edited here (they live in Shopify, set in ZAZI POS).
 
 ### Access
 - **Token:** a GitHub fine-grained personal access token, scoped to Only select repositories (Zazi-pe/Zazi and Zazi-pe/Zazi-Modelos), with **Contents: Read and write**. Metadata read-only is added automatically.
@@ -209,15 +206,15 @@ Same detection as the store, via a `CATALOGOS` map:
 
 ### Loading
 1. `GET /git/ref/heads/main`, then `GET /git/commits/{sha}`.
-2. In parallel: `GET /contents/productos.json?ref=…` and `GET /git/trees/{tree}?recursive=1` (the full file list, used for the photo checks).
+2. In parallel: `GET /contents/productos.json?ref=…` and `GET /git/trees/{tree}?recursive=1` (the full file list, only used to check an old `fotos/` path).
 3. It remembers `st.head` and `st.arbol`.
 
 ### Pendientes (products from Nuevos modelos, Nov 19)
 - `pendientes.json` (repo root, may not exist) holds products created in Shopify by the Etiquetas page's **Nuevos modelos** with "Agregar también al catálogo" ticked: **one per model + color**, already connected (`shopify {id, color, sku}`), with `filtro`/`linea` (proposed there: Zazi by brand, Modelos by type; a missing one is proposed as a new line), `nombre` (= model name + color, exactly as the sheet's name), `modelo`, `color`, fallback `precio`/`tallas`/`agotadas` from the sheet, and `agregado` (date). Same one-per-line format as `productos.json`. The store never reads it, `validar.js` doesn't check it, and the deploy ignores it.
-- **Photo comes only from ZAZI POS (Stefano, Dec 8).** ZAZI POS's Nuevos modelos (one optional photo per color) commits an 800×1000 JPEG (same 4:5 crop and quality as the admin) to `fotos/<slug(filtro)>/<slug(nombre)>.jpg` (`-2`, `-3` if taken; never overwrites) and puts that path in the pending item's `foto` (last key; the admin reorders keys on publish). The admin **never uploads or removes a pending item's photo**: in the Publicar editor "Elegir foto" and "Quitar foto" are hidden and file changes are ignored while `ed.pendiente` is set. Regular products (new or existing) keep photo upload.
-- **A pending item without `foto` waits (Stefano, Dec 8):** it shows "Sin foto" and can't be published ("Falta la foto. Las fotos de pendientes llegan desde ZAZI POS…"). ZAZI POS can't yet add a photo to an existing pending item, so for now such an item stays until that exists (or is removed with "Quitar de pendientes" and created again in ZAZI POS with a photo).
-- The admin loads it in `cargar()` and shows **"Pendientes de publicar (N)" above the normal list**: rows with `foto` show that photo (product-row thumbnail) and the tag "Pendiente: falta color"; rows without show "Sin foto" and "Pendiente: falta foto y color". Tapping one opens the editor titled **"Publicar producto"**, button **"Publicar"**, already connected to Shopify, showing its photo; a line that doesn't exist yet comes preselected as "Nueva …". **Photo and color square are required.**
-- **Publicar commits immediately**, on its own: `productos.json` (with the new product, next id in its line's block; the new line added to `filtros` if needed), `pendientes.json` without it (the product keeps the pending item's `foto` path; the file is already in the repo, so nothing is uploaded), in one commit ("Catálogo: Publicado: X"). If there are other unpublished edits, it asks to publish or discard them first. If Shopify can't be read at that moment, the pending item's own data is used as fallback.
+- **The photo is Shopify's (Dec 8).** ZAZI POS's Nuevos modelos uploads one optional photo per color to Shopify; nothing photo-related goes into `pendientes.json`. The admin reads the pending items from Shopify too (`cargarShopify()` runs `aplicar()` on products and pending items; pending data in `st.vivoPend`, keyed by `clavePend`).
+- **A pending item whose color has no Shopify photo waits (Stefano, Dec 8):** its row shows "Sin foto" and "Pendiente: falta foto en Shopify y color", and publishing says "Este color no tiene foto en Shopify. Ponla en ZAZI POS (Productos → el modelo → Fotos)…". Once the photo is added in ZAZI POS, reopening the item shows it.
+- The admin loads it in `cargar()` and shows **"Pendientes de publicar (N)" above the normal list**: rows whose color has a Shopify photo show it and the tag "Pendiente: falta color". Tapping one opens the editor titled **"Publicar producto"**, button **"Publicar"**, already connected to Shopify, showing its Shopify photo; a line that doesn't exist yet comes preselected as "Nueva …". **Shopify photo and color square are required.**
+- **Publicar commits immediately**, on its own: `productos.json` (with the new product, next id in its line's block; the new line added to `filtros` if needed), `pendientes.json` without it (the product gets its color's Shopify photo address in `foto`; every other connected product's `foto` is refreshed from Shopify on the way), in one commit ("Catálogo: Publicado: X"). If there are other unpublished edits, it asks to publish or discard them first. If Shopify can't be read at that moment, the pending item's own data is used as fallback.
 - A pending item without a Shopify id (shouldn't happen) is resolved by its SKU when opened.
 - Pending items are matched by **Shopify id + color (or name)**, not by the object in memory, when publishing or removing; while a publish/remove (and the reload after it) is running, tapping another pending item shows "Espera un momento…". A pending item that is already in `productos.json` (same Shopify id + color, or same name) is hidden and dropped on the next save. (Bug fixed Nov 19: D308 Morado Verde stayed pending after a quick publish-then-open-next.)
 - **"Quitar de pendientes"** (red button in the Publicar editor, with a confirm): removes it from `pendientes.json` in its own commit without publishing. For a model created wrong: also delete it in Shopify by hand, then create it again from Nuevos modelos.
@@ -225,7 +222,7 @@ Same detection as the store, via a `CATALOGOS` map:
 ### List screen
 - Search (multi-word, also over style), line chips, and a "Nuevo" button.
 - **Rows, newest first:**
-  - Photo, name, price and estado, plus "Nuevo" if it currently shows and "En vitrina" (computed).
+  - Photo (the color's current Shopify photo once Shopify answers), name, price and estado, plus "Nuevo" if it currently shows and "En vitrina" (computed).
   - **Tappable size chips:** tap to mark a size sold out or restock it, the fastest action. **Connected products** show a green "Shopify" tag, their live price and sizes from Shopify, and size chips that can't be tapped (Shopify decides). **Products not connected** show a red "Sin conectar a Shopify" tag; a connected product Shopify no longer has shows red "Shopify: no se encontró".
   - A fuchsia bar on the left marks changed rows.
 - **Black bottom bar:** "N cambios sin publicar" with Descartar and Publicar.
@@ -233,7 +230,7 @@ Same detection as the store, via a `CATALOGOS` map:
 
 ### Editor
 A full-screen dialog on phone, centered on desktop. It covers:
-- **Photo:** chosen from the camera roll, then center-cropped to 4:5, resized to 800×1000 and saved as JPEG of 220 KB or less (quality steps 0.85 → 0.6).
+- **Photo (read-only, Dec 8):** the connected color's Shopify photo with a note: "La foto sale de Shopify. Para cambiarla: ZAZI POS → Productos → el modelo → Fotos", plus an "Abrir ZAZI POS" link. No Shopify photo: red note asking to add it in ZAZI POS (an existing product keeps its saved one meanwhile). Not connected: "Conecta el producto a Shopify: la foto sale de ahí" (so a product can't be published without being connected, since the validator requires a photo). Before Dec 8 the admin cropped and uploaded photos to `fotos/`.
 - **Line/categoría:** existing or a new one.
 - **Name fields:** modelo, color, and **"Nombre completo"** (`nombre`, what customers see). Generated once, when the product appears (new, new color or from pendientes): Línea (brand; only in Zazi via `CATALOGOS.zazi.marcaEnNombre`, skipped when the model already contains it, e.g. "I-RUN Horizon", "Hello Kitty-9") + Modelo + Color, following those fields until the first save. On existing products it never changes on its own; a hand-typed name wins.
 - **For customers (Nov 24):** "Estilo" (`estilo`, free text with suggestions from the styles already used) and **"Para": two checkboxes, Mujer and Hombre** (`genero`; **at least one required to save**; both ticked = `unisex`, which shows under both filters; Nov 26, it used to be three options). Both are model-level: saving one color copies them to every other color with the same line + model (they show as changed rows). A new color ("Añadir otro color") or a pending product takes them from another color of the same model. The name field is labelled "Nombre completo".
@@ -244,22 +241,22 @@ A full-screen dialog on phone, centered on desktop. It covers:
 - **"Nuevo":** Automático / Sí / No, with a note like "Agregado el … Muestra Nuevo hasta el …".
 - **Description:** Zazi only.
 - **Shopify (connection, done once per product):** a product that isn't connected shows red **"Sin conectar a Shopify"** and a field to **type or scan the SKU of any size** of that model and color (Enter or "Conectar"). `ZaziShopify.buscarSku()` finds it through Shopify's public search, and the product shows green **"Conectado a Shopify: <Shopify title> · <color>"** plus "Desde Shopify: S/ 59.90 · tallas 35 al 40 · agotadas: …". While connected, the price, sizes and sold-out fields are hidden; saving copies Shopify's values into the product as a fallback. "Cambiar conexión" shows the SKU field again; "Desconectar" (with confirmation) brings the manual fields back, prefilled. If the connected product or color disappears from the Online Store, the status turns red and asks for a new SKU. (A first version used a dropdown of all Shopify products; Stefano found it unreliable, replaced the same day.)
-- **Actions:** "Añadir otro color de este modelo" copies line, model, style, gender, price and sizes; the new color gets connected with its own SKU. "Eliminar producto" asks for confirmation; its photo is deleted from the repo if no other product uses it.
-- **New products:** get `creado` = today in Lima time and the next id in their block. The photo is named on save as `fotos/<filtro>/<slug(nombre)>.jpg`, with `-2`, `-3`… added if the name is taken.
+- **Actions:** "Añadir otro color de este modelo" copies line, model, style, gender, price and sizes; the new color gets connected with its own SKU. "Eliminar producto" asks for confirmation (the photo stays in Shopify).
+- **New products:** get `creado` = today in Lima time and the next id in their block.
 
 ### Publish
-1. **Check first:** runs `ZaziValidar.validar()` from `validar.js` (loaded with `<script src="validar.js">`) against the data plus the repo file list adjusted for pending uploads and deletions.
+1. **Check first:** runs `ZaziValidar.validar()` from `validar.js` (loaded with `<script src="validar.js">`) against the data with photos refreshed from Shopify (`conFotosAlDia()`).
    - **Errors:** a dialog "Hay que corregir antes de publicar" lists them, each with "Abrir"; publishing is blocked.
    - **Only warnings:** a dialog lists them with "Publicar de todas formas".
    - **Nothing:** publishes immediately.
 2. **Conflict check:** if `main` moved since loading (`ref != st.head`), it refuses with "El catálogo cambió desde otro lugar… toca Descartar".
-3. **Uploads:** each new photo becomes a blob (`POST /git/blobs`, base64).
+3. **Photos up to date:** `conFotosAlDia()` puts each connected product's current Shopify photo address in `foto`.
 4. **One atomic commit:**
-   - `POST /git/trees` with base `st.arbol`, containing `productos.json` (content), the new photo blobs, and `sha:null` deletions for photos no product uses anymore.
+   - `POST /git/trees` with base `st.arbol`, containing `productos.json` (content).
    - `POST /git/commits` with parent `st.head`.
    - `PATCH /git/refs/heads/main`.
-5. **Commit message:** "Catálogo: N cambios" plus lines like "- Editado: X", "- Nuevo: X", "- Eliminado: X", and "Hecho desde admin.html".
-6. **After publishing:** it reloads, and new-photo previews stay available locally. Images that fail to load fall back to `raw.githubusercontent.com/<repo>/main/<path>` while Pages is still rebuilding.
+5. **Commit message:** "Catálogo: N cambios" plus lines like "- Editado: X", "- Nuevo: X", "- Eliminado: X", "- Fotos al día con Shopify: N", and "Hecho desde admin.html".
+6. **After publishing:** it reloads.
 
 ---
 
@@ -267,7 +264,7 @@ A full-screen dialog on phone, centered on desktop. It covers:
 
 **How it runs:**
 - **Browser:** sets `window.ZaziValidar = { validar(datos, archivos|null), tallasDe }`.
-- **Node (`node validar.js`):** reads `productos.json`, lists `fotos/`, and prints GitHub annotations `::error::` / `::warning::`. It exits with 1 if there are errors, which fails the deploy.
+- **Node (`node validar.js`):** reads `productos.json`, lists `fotos/` if it exists, and prints GitHub annotations `::error::` / `::warning::`. It exits with 1 if there are errors, which fails the deploy.
 
 **Errors (block publishing):**
 - productos.json invalid or missing the product list
@@ -276,7 +273,7 @@ A full-screen dialog on phone, centered on desktop. It covers:
 - empty nombre, or a repeated nombre (normalized)
 - empty modelo
 - `filtro` not in `filtros`
-- no foto, or a foto path not in the repo
+- no foto ("Ponle una en ZAZI POS…"), a foto address that isn't Shopify's CDN, or an old `fotos/` path not in the repo
 - precio not a positive number and not `null`
 - no tallas, or a reversed range
 - `estado` invalid
@@ -289,7 +286,7 @@ A full-screen dialog on phone, centered on desktop. It covers:
 - disponible but all sizes sold out
 - a color with no valid hex (shows as a text chip)
 - `creado` missing or invalid
-- photos in `fotos/` that no product uses
+- a foto still in the repo (`fotos/…`, not in Shopify); photos in `fotos/` that no product uses (only if the folder came back)
 - no `estilo`, only once some product in the catalog has one
 - colors of one model (same `filtro` + `modelo`) with different `estilo` or `genero`
 
@@ -320,23 +317,25 @@ A full-screen dialog on phone, centered on desktop. It covers:
 
 **Setup in Shopify:** the **Online Store is open** (no password) and products are published to both **Online Store** and **Point of Sale**. That lets `shopify.js` use Shopify's public Storefront API **with no token** (`https://y0mdhy-r0.myshopify.com/api/2026-10/graphql.json`). Only products published to the Online Store are visible to it. As of Nov 18, Shopify's admin still reported 12 products not on the Online Store (the first ones alphabetically, none in the catalogs). Stefano plans to improve the Shopify store itself later; for now it just has to be open.
 
-**What's linked (Nov 20):** every Zazi Anda and You product and Modelos' Botín Pasador Marrón (section 10). Anda 260X was renamed **Anda D318** (created in Shopify with Nuevos modelos, product 15520773570781) and its 5 catalog products connected by SKU; the new Anda models (D268, D263, D269, D308) came in through Pendientes. **The real I-RUN models aren't in Shopify yet** (only a generic "Zapatilla I-RUN" with color "-"), so they stay manual until they're loaded; then connect them from the admin.
+**What's linked (Dec 8): every catalog product**, all 78 in Zazi (Anda, You, I-RUN, KITTY) and Modelos' Botín Pasador Marrón. The real I-RUN models were loaded into Shopify and connected (earlier this handoff said they were manual). A product that isn't connected can't get a photo anymore (photos come from Shopify), so new products must be connected before publishing.
 
 **Prices changed by the link:** You is S/ 59.90 in Shopify (the 69.90 in the catalog was outdated; Stefano: the You price can change again later, and Shopify is the source). Pasador is S/ 79.00 in Shopify (catalog had 79.90). Sold-out sizes now follow Shopify's stock; You Deportivo Blanco Marrón is sold out in every size, so the store shows it as "Agotado".
 
 **How `shopify.js` works:**
-- `aplicar(lista)`: groups linked products by Shopify id (3 per query, to stay under the tokenless complexity limit; ~240 ms for all), reads each product's variants (`availableForSale`, `price`, `selectedOptions`), keeps the variants whose **Color** option matches the link color (accent- and case-insensitive), and sets `precio` (lowest price of that color, `null` if 0), `tallas` (consecutive numbers become a range `[a, b]`; otherwise a list; no Talla option = `["Único"]`) and `agotadas` (sizes with no available variant). Products or colors not found keep their saved values (console warning).
+- `aplicar(lista)`: groups linked products by Shopify id (3 per query, to stay under the tokenless complexity limit; ~240 ms for all), reads each product's variants (`availableForSale`, `price`, `selectedOptions`, `image { url }`), keeps the variants whose **Color** option matches the link color (accent- and case-insensitive), and sets `precio` (lowest price of that color, `null` if 0), `tallas` (consecutive numbers become a range `[a, b]`; otherwise a list; no Talla option = `["Único"]`) and `agotadas` (sizes with no available variant), plus `foto` (the first image among that color's variants; kept as saved if the color has none). Products or colors not found keep their saved values (console warning).
 - `buscarSku(sku)`: Shopify's public `search` finds the product that has that SKU (any format, case-insensitive; checked against the variant's exact SKU) and returns `{ id, titulo, color, talla, sku }`. Barcodes aren't searchable in the public API, only SKUs.
 - Stock is "available or not" (Storefront gives no counts), summed over Shopify's single location.
 - `validar.js`: a `shopify` value must have a numeric `id` and a `color` (error otherwise). The "disponible but all sizes sold out" warning is skipped for linked products, since Shopify decides.
 
-**Not built / ideas (mention, don't build):** connecting I-RUN once it's in Shopify; the Shopify store's own design; showing exact stock counts (would need a Storefront token with inventory access or the worker).
+**Not built / ideas (mention, don't build):** the Shopify store's own design; showing exact stock counts (would need a Storefront token with inventory access or the worker).
 
 ### Next steps (open; ask Stefano before building)
 - **Delivery costs** in the checkout ("Total a pagar"): Stefano will send the prices. Today the checkout only says "Envío: se coordina por WhatsApp según tu distrito."
 - **SEO (from the Nov 25 audit, score 45/100; report in the local, git-ignored folder `Zazi/zazi-pe.github.io-audit/`):** done: photo loading, Zazi title. Open: canonical link + `og:url`/`og:locale`; `OnlineStore` JSON-LD built from `TIENDA`; descriptive meta description/H1; product pages generated at deploy (`/p/<id>.html` with `Product`/`Offer` schema, which also gives per-product WhatsApp previews); `sitemap.xml` + Google Search Console (needs Stefano's Google account); trust footer (legal name, pickup point, exchange policy); custom domain; Google Business Profile.
-- **Photos** (consistent background, no other brands' boxes such as the red DXLU one, more angles): Stefano's to redo. A gallery with several photos per color isn't built.
-- **I-RUN in Shopify:** connect each I-RUN product from the admin once the models are loaded in Shopify.
+- **Photos** (consistent background, no other brands' boxes such as the red DXLU one, more angles): Stefano's to redo, now in ZAZI POS (Productos → Fotos). A gallery with several photos per color isn't built (big: ZAZI POS would upload several per color and the store's product view would need a gallery).
+- **Photo move to Shopify (Dec 8), steps left:** (1) Stefano runs ZAZI POS Productos → "Pasar fotos del catálogo" (Admin only, temporary): "Probar con uno" (You Urbano Onda), compares quality on his iPhone, then "Pasar todas"; (2) a one-off script (kept in the session scratchpad, not in the repos) writes each color's Shopify photo address into `productos.json` in both repos (it refuses to write if any color lacks a Shopify photo); (3) delete `fotos/` in both repos (the validator then needs no repo photos); (4) remove the temporary button and route from ZAZI POS. Until step 2, the catalogs keep showing the repo photos (validator warnings only).
+- **Replaced photos stay in Shopify's Files:** ZAZI POS's app has no `write_files` permission, so when a photo is replaced the old one is detached but may stay in the product's media gallery (the toast says so). Adding `write_files` to the app would let it delete them; it's a scope change in the Shopify app (ask Stefano).
+- **Photo addresses refresh on publish:** a photo replaced in ZAZI POS shows in the store right away (Shopify's answer), but `productos.json` keeps the old address until the next admin publish. If the old file is deleted in Shopify, cards hide the image for a moment until Shopify answers. A daily rebuild that refreshes the addresses is an idea, not built.
 - **Ideas mentioned, not requested:** preselecting Mi talla in the product view; a Zazi-Modelos `titulo` (it keeps "ZAZI — Catálogo Oficial"); the unused `#aviso` toast.
 
 ### Decisions already made (don't reopen)
@@ -372,27 +371,25 @@ A full-screen dialog on phone, centered on desktop. It covers:
 8. **Catalog redesign (Nov 24), "browse like Gymshark":** after an audit on an iPhone-sized screen (fast, but hard to tell styles, sizes and what each shoe is). One card per model with square swatches and swipe; no sizes on cards; "Mi talla"; "Filtros" (Para: Mujer / Hombre + Estilo); live model count; forgiving search; "Recomendados" by available sizes + "Nuevos"; no preselected size in the product view ("Elige tu talla") plus a size-help WhatsApp link; short neutral hero without the stats band; consistent payment copy; link preview image. New data fields `estilo` and `genero`. Same day, Stefano kept our model names (the proposed customer names and the `nombreCliente` field were dropped) and brought the brand/category chips back as the main row. The card photo row was rebuilt as a native scroll-snap slider with Gymshark-size swatches and Figtree text after he compared it with Gymshark on his iPhone.
 9. **Speed, SEO and tools (Nov 25):** Claude Code CLI and the claude-seo plugin installed; SEO audit (45/100); Zazi title "ZAZI — Zapatillas Catálogo Oficial" (`SITIOS.titulo`, written into the HTML at deploy); card photos load in turns (visible first, the rest in the background) after measuring the slider's cost; the product view shows the card's photo instantly under the sharp one.
 10. **Naming, sizes and critique (Nov 26):** model naming order; admin "Para" as two checkboxes (both = unisex); Etiquetas template with optional Estilo / Género (dropdown) / Nombre completo columns; Impeccable critique shown as a side-by-side showcase, then the approved changes built; size guide window (35–47, cm only) with the admin's "Modelo pequeño" checkbox (`pequeno`), all current Anda models marked small; footer contrast and admin font fixed.
+11. **Photos move to Shopify (Dec 8):** Stefano approved one photo per color living in Shopify, set only in ZAZI POS (Nuevos modelos, and a new Fotos section in Productos to add or replace). The store reads it from Shopify (CDN sizes, WebP/AVIF automatic), the admin stopped uploading/cropping/deleting photos and requires the Shopify photo to publish a pending item, the deploy lost its WebP step, and `validar.js` expects Shopify addresses (repo paths only warn during the move). Before this, the same day, ZAZI POS briefly committed pending photos to the repos' `fotos/`; that was replaced.
 
 ---
 
-## 10. Current data (as of Nov 26, 2026; the admin can change it at any time, so the repo is the truth)
+## 10. Current data (as of Dec 8, 2026; the admin can change it at any time, so the repo is the truth)
 
-### Zazi: 37 products (18 models; Anda D307 and D315 were published from Pendientes), all with `estilo` and `genero`
-**Modelo pequeño (Nov 26):** every current Anda model (D318, D268, D263, D269, D308, D315, D307) has `pequeno: true`; every current You and I-RUN model is normal size. Stefano: this describes these specific models, not a rule per brand; new models are ticked (or not) one by one in the admin.
-`filtros` also has an `intento` line ("Intento") with no products, a leftover from the first Nuevos modelos test; it doesn't show in the store (chips only appear with products). Ask Stefano before removing it.
+### Zazi: 78 products (42 models), all connected to Shopify, all with `estilo` and `genero`
+| ids | line | products | price (Shopify) |
+|---|---|---|---|
+| 3001–3023 | Anda | 23 colors of 8 models (D318, D268, D263, D269, D308, D315, D307, …); all `pequeno: true` | S/ 69.90 |
+| 4001–4012 | You | 12 colors of 6 models | S/ 59.90 |
+| 5002–7018 | I-RUN | 37 colors of 26 models (connected since the real models were loaded into Shopify) | S/ 85.00–89.90 |
+| 6001–6006 | KITTY | 6 colors of 2 models | S/ 35.00 |
 
-| ids | products | source of price and sizes |
-|---|---|---|
-| 3001–3005 | Anda D318 Azul Rosa / Verde / Morado / Negro / Rosa (the old Anda 260X, renamed and recolored Nov 19) | **Shopify** (product 15520773570781): S/ 69.90 |
-| 3006–3012 | Anda D268 Blanco Verde, D263 Blanco Verde, D269 Azul, D308 Blanco / Blanco Morado / Morado Verde / Negro (`creado` 2026-11-19, published from Pendientes) | **Shopify**: S/ 69.90 |
-| 3013–3019 | Anda D315 Negro Morado / Rosa / Blanco Morado, Anda D307 Blanco Azul / Blanco Verde / Blanco Rosa / Azul Rosa (published from Pendientes) | **Shopify**: S/ 69.90 |
-| 4001–4012 | You Urbano Onda, Chunky Trazo, Deportivo, Cápsula, Urbano Marco, Chunky Relieve (2 colors each) | **Shopify**: S/ 59.90, tallas 35–40 |
-| 5001–5006 | I-RUN Horizon (2), STEP Gris Luna, Bostep Majesty Blanco, Urbanas Cloud Blanco Morado, Bostep RAVENX Crema Gris | **Manual** (not in Shopify yet): S/ 99.90, sizes per product |
-
-**Zazi `pendientes.json`:** empty (the 7 Anda D307/D315 colors were published).
+`filtros` also has `zapatillas`, `intento` ("Intento", a leftover from the first Nuevos modelos test) and `irunbostep` with no products; chips only appear with products. Ask Stefano before removing them. **`pendientes.json`:** empty.
+**Photos:** 78 in `fotos/` (13 MB, mostly 800×1000), being moved to Shopify (section 8). **Modelo pequeño:** describes specific models, not a rule per brand; ticked one by one in the admin.
 
 ### Zazi-Modelos: 1 product, no `pendientes.json`
-- **3001** Botín Pasador Marrón: linea Botines, modelo "Botín Pasador", estilo "Botín", genero mujer, color "Marrón", `#8B5A3C`, `creado` 2026-10-01, foto `fotos/botines/botin-pasador-marron.jpeg`, no description.
+- **3001** Botín Pasador Marrón: linea Botines, modelo "Botín Pasador", estilo "Botín", genero mujer, color "Marrón", `#8B5A3C`, `creado` 2026-10-01, photo `fotos/botines/botin-pasador-marron.jpeg` (moving to Shopify), no description.
 - **Linked to Shopify** "Pasador" / "Marron": S/ 79.00, tallas 35–39.
 
 ---
@@ -401,7 +398,7 @@ A full-screen dialog on phone, centered on desktop. It covers:
 
 Siblings in `~/ClaudeCode/Zazi-pe/`, each with its own `CLAUDE.md` and handoff. The catalogs don't depend on their code; this is only what to know when working here.
 - **Etiquetas** (`Zazi-pe/Etiquetas`): prints barcode labels and has **Nuevos modelos**, which creates models in Shopify from an Excel and, with "Agregar también al catálogo", writes them to a catalog's `pendientes.json` (with the admin's GitHub token). That is how new products reach the admin's "Pendientes de publicar". (Nuevos modelos also lives in ZAZI POS; see below.) It also has the Shopify worker `zazi-shopify` and the app "ZAZI Connector" (not used by the catalogs; don't touch).
-- **zazi-pos** (ZAZI POS): our own point of sale for the store, on Cloudflare behind Cloudflare Access. **Since Dec 8 its Nuevos modelos sends the catalog photos:** one optional photo per color; with "Agregar también al catálogo" its worker commits the 800×1000 JPEG to the catalog's `fotos/` and writes the pending item (with `foto`) to `pendientes.json`. The admin no longer uploads photos for pending items; items without one wait. **Since Dec 4 its address is `app-zazi.zazi-pe.workers.dev`** (worker `app-zazi`; the old `zazi-pos` worker and address were deleted). Its sales and separations change Shopify's stock, which is what the catalogs show as sold-out sizes. **Shopify's stock doesn't match the store yet** (Dec 2): a stock count ("Recuento") is planned there before real selling. Until then, sold-out sizes in the catalogs can be wrong.
+- **zazi-pos** (ZAZI POS): our own point of sale for the store, on Cloudflare behind Cloudflare Access. **Since Dec 8 it is where catalog photos are set:** one photo per color, uploaded to Shopify by Nuevos modelos or by Productos → the model → Fotos (add or replace); the catalogs read it from Shopify. Nuevos modelos still writes pending items to `pendientes.json` (without photo). **Since Dec 4 its address is `app-zazi.zazi-pe.workers.dev`** (worker `app-zazi`; the old `zazi-pos` worker and address were deleted). Its sales and separations change Shopify's stock, which is what the catalogs show as sold-out sizes. **Shopify's stock doesn't match the store yet** (Dec 2): a stock count ("Recuento") is planned there before real selling. Until then, sold-out sizes in the catalogs can be wrong.
 - **recuento** (folder `~/ClaudeCode/Zazi-pe/recuento`, not a repo): plan and handoff for Recuento, the scoped stock count (whole warehouse, type, line or model; USB gun; only the differences change in Shopify). Built inside ZAZI POS (desktop sidebar and phone tab, Dec 3); first real counts verified on the live store (Dec 3); the store count is next. Once counted, the catalogs' sold-out sizes become right.
 - **Ads** (folder `Ads`, not a repo): Meta click-to-WhatsApp ads. They don't send traffic to the catalogs while the catalogs are in maintenance; ask Stefano before pointing ads at them.
 - **Sign-in (Stefano, Dec 2):** ZAZI is focusing on **Cloudflare Access** (per-person email code) for tools that change data. The catalog admins still use a GitHub token per device; keep them as they are unless Stefano asks, and don't add new kinds of keys.
