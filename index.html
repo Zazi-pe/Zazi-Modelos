@@ -20,7 +20,7 @@
 <link rel="preconnect" href="https://cdn.shopify.com">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Figtree:wght@500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Figtree:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
 /* ============================================================
    ZAZI — estilos
@@ -430,6 +430,49 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 .hero-in.hero-solo{grid-template-columns:1fr}
 .m-color.texto{width:auto;min-width:34px;padding:0 12px;place-items:center;font-size:.8125rem;font-weight:600}
 .m-precio{margin-top:-10px;font-size:1.125rem;font-weight:600;font-variant-numeric:tabular-nums}
+
+/* ---------- Estilo tienda deportiva (nivel Gymshark / Nike, 9 dic): todo en Figtree, títulos en negrita sin mayúsculas,
+   botones rectos. Solo el título de la portada (escritorio) conserva Oswald. ---------- */
+:root{--f-titulo:var(--f-texto);--radio:0px}
+h1,h2{font-weight:700;letter-spacing:-.02em;text-transform:none;line-height:1.05}
+.franja{background:var(--tinta);font-weight:600;letter-spacing:.02em}
+.cabecera-in{grid-template-columns:1fr auto 1fr}
+.cab-izq{display:none;justify-self:start;align-items:center}
+.cab-buscar{display:none;width:44px;height:44px;place-items:center;background:none;border:0;padding:0}
+.cab-buscar svg{width:24px;height:24px}
+.marca-logo{height:24px}
+.hero-texto h1{font-family:"Oswald","Arial Narrow","Helvetica Neue",Arial,sans-serif;text-transform:uppercase;letter-spacing:0;line-height:.95}
+#catalogo h2{font-size:2.25rem}
+.chip{border-radius:999px}
+.herramientas .input{border:0;border-bottom:1px solid var(--tinta);border-radius:0;background-color:transparent}
+.herramientas .input:focus{box-shadow:none;border-bottom-width:2px}
+.rejilla{gap:44px 8px}
+@media (min-width:1000px){.rejilla{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.card-nombre{font-weight:500}
+.card-precio{font-weight:700}
+.btn{border-radius:0;text-transform:none;font-weight:700}
+.m-nombre{font-size:clamp(1.5rem,2.6vw,1.9rem);font-weight:700;letter-spacing:-.02em;text-transform:none}
+.m-etq{font-family:var(--f-texto);font-weight:700;font-size:.875rem;letter-spacing:.08em}
+.m-talla{border-radius:0}
+.m-talla[aria-checked="true"]{background:var(--tinta);color:#fff;border-color:var(--tinta)}
+.cerrar{border-radius:999px}
+#como-comprar{max-width:none;background:var(--piedra);padding:56px 24px}
+#como-comprar>*{max-width:var(--ancho);margin-left:auto;margin-right:auto}
+.paso-n{font-family:var(--f-texto);font-weight:700;font-size:2rem}
+.contador{background:var(--tinta)}
+#c-titulo,.fin h3,.grupo h3,.grupo legend{text-transform:none;letter-spacing:-.01em;font-weight:700}
+@media (max-width:720px){
+  .cabecera-in{grid-template-columns:1fr auto 1fr;padding:0 8px}
+  .cab-izq{display:flex}
+  .cab-buscar{display:grid}
+  .marca{justify-self:center}
+  .btn-carrito{padding:0 10px}
+  /* barra de filtros pegada bajo la cabecera, como Gymshark */
+  .cat-cabecera{margin-bottom:10px}
+  #catalogo h2{font-size:1.75rem}
+  #filtros{position:sticky;top:var(--alto-cab);z-index:20;background:#fff;margin:0 -16px 10px;padding:8px 16px;border-bottom:1px solid var(--linea)}
+  .herramientas{grid-template-columns:minmax(0,1fr) 140px}
+}
 </style>
 </head>
 <body>
@@ -440,6 +483,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 
 <header class="cabecera">
   <div class="cabecera-in">
+    <div class="cab-izq"><button class="cab-buscar" type="button" id="cab-buscar" aria-label="Buscar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></button></div>
     <a class="marca" href="#inicio" aria-label="ZAZI, inicio">
       <img class="marca-logo" src="img/logo-zazi.png" alt="ZAZI" width="180" height="60">
     </a>
@@ -1156,6 +1200,8 @@ const DIAS_NUEVO = 14;
     if (!guia.open) guia.showModal();
     $(".g-tabla", guia).scrollTop = 0;
   }
+  // Lupa de la cabecera (celular): lleva al buscador del catálogo
+  $("#cab-buscar").addEventListener("click", () => { const b = $("#buscar"); b.scrollIntoView({ block: "center" }); b.focus({ preventScroll: true }); });
   guia.addEventListener("click", (e) => { if (e.target === guia || e.target.closest("[data-cerrar]")) guia.close(); });
 
   function abrirProducto(id, opciones = {}) {
