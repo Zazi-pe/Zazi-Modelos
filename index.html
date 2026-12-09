@@ -49,6 +49,8 @@
 /* ---------- Base ---------- */
 *,*::before,*::after{box-sizing:border-box}
 html{scroll-behavior:smooth;scroll-padding-top:calc(var(--alto-cab) + 16px);-webkit-text-size-adjust:100%}
+/* la página no rebota ni se recarga al tirar desde arriba (ni rebota abajo): el borde es el tope */
+html,body{overscroll-behavior-y:none}
 html.bloqueado{overflow:hidden}
 body{margin:0;background:var(--papel);color:var(--tinta);font:500 1rem/1.5 var(--f-texto);-webkit-font-smoothing:antialiased}
 img{max-width:100%;display:block}
