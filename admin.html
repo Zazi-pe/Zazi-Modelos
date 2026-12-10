@@ -94,6 +94,10 @@ textarea.input{min-height:110px;resize:vertical;line-height:1.5}
 .pendiente{color:#8A5A00;font-weight:600}
 #pendientes{margin-bottom:22px;padding-bottom:6px;border-bottom:2px solid var(--tinta)}
 #pendientes h2{font-size:1.15rem;margin:10px 0 2px}
+#agotados{margin-bottom:22px;padding-bottom:6px;border-bottom:2px solid var(--tinta)}
+#agotados h2{font-size:1.15rem;margin:10px 0 2px}
+.agot-modelo{margin:16px 0 4px;font-weight:600}
+.agot-modelo span{font-weight:500;color:var(--alerta)}
 .foto-pend{display:grid;place-items:center;font-size:.6875rem;color:var(--gris);text-align:center;line-height:1.2}
 .conexion{font-size:.9375rem;font-weight:600}
 .conexion.si{color:#2F6B2F}
@@ -217,6 +221,11 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
       <h2 id="pend-t">Pendientes de publicar <span id="pend-n"></span></h2>
       <p class="ayuda">Llegaron desde Nuevos modelos y ya están conectados a Shopify. Toca uno, elige el color del cuadrito y publícalo. La foto sale de Shopify (se pone en ZAZI POS → Productos → Fotos); sin foto no se puede publicar.</p>
       <div id="pend-lista"></div>
+    </section>
+    <section id="agotados" aria-labelledby="agot-t" hidden>
+      <h2 id="agot-t">Agotados <span id="agot-n"></span></h2>
+      <p class="ayuda">No se ven en la tienda: no tienen stock en Shopify (o están marcados Agotado). Si llega stock, vuelven solos a la tienda y salen de esta lista. Para quitar uno del catálogo, tócalo y usa «Eliminar producto».</p>
+      <div id="agot-lista"></div>
     </section>
     <div id="lista"></div>
   </section>
@@ -578,6 +587,16 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     temporizador = setTimeout(() => { el.hidden = true; }, malo ? 7000 : 3500);
   }
 
+  // Sin stock ahora: marcado Agotado, o todas sus tallas agotadas (con los datos de Shopify si ya llegaron)
+  function agotadoAhora(p) {
+    if (p.estado === "agotado") return true;
+    if (p.estado !== "disponible") return false;
+    const vivo = p.shopify ? st.vivo.get(p.id) : null;
+    const v = vivo ? { ...p, tallas: vivo.tallas, agotadas: vivo.agotadas } : p;
+    const t = tallasDe(v), ag = (v.agotadas || []).map(String);
+    return t.length > 0 && t.every((x) => ag.includes(x));
+  }
+
   function pintar() {
     const d = st.datos;
     const { lineas, ids } = diferencias();
@@ -608,6 +627,24 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
           <span>${esc(x.linea || "")}</span><span class="pendiente">${falta}</span><span class="de-shopify">Shopify</span></span></span>
         <span class="fila-editar">Publicar</span>
       </button></article>`;
+    }).join("");
+
+    /* Agotados (Stefano, Dec 9): los colores sin stock ahora (Shopify en vivo; mientras no responde, lo guardado) o
+       marcados Agotado. La tienda no los muestra. Sin plazo: quien revisa el admin decide eliminarlos. Por modelo. */
+    const agotados = d.productos.filter(agotadoAhora);
+    $("#agotados").hidden = !agotados.length;
+    $("#agot-n").textContent = "(" + agotados.length + ")";
+    const grupos = new Map();
+    agotados.forEach((p) => {
+      const clave = p.filtro + "|" + (p.modelo || "#" + p.id);
+      if (!grupos.has(clave)) grupos.set(clave, []);
+      grupos.get(clave).push(p);
+    });
+    $("#agot-lista").innerHTML = [...grupos.entries()].map(([clave, lista]) => {
+      const total = d.productos.filter((p) => p.filtro + "|" + (p.modelo || "#" + p.id) === clave).length;
+      const nota = lista.length === total ? "modelo entero agotado, no se ve en la tienda" : lista.length + " de " + total + " colores agotados";
+      return `<p class="agot-modelo">${esc(lista[0].modelo || lista[0].nombre)} · <span>${nota}</span></p>` +
+        lista.map((p) => fila(p, ids.has(p.id))).join("");
     }).join("");
 
     const n = lineas.length;
@@ -1122,7 +1159,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   });
 
   /* ---------- Eventos de la lista ---------- */
-  $("#lista").addEventListener("click", (e) => {
+  const clicLista = (e) => {
     const t = e.target.closest(".talla");
     if (t) {
       const p = porId(Number(t.dataset.id));
@@ -1131,7 +1168,9 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     }
     const abrir = e.target.closest("[data-editar]");
     if (abrir) abrirEditor(porId(Number(abrir.dataset.editar)));
-  });
+  };
+  $("#lista").addEventListener("click", clicLista);
+  $("#agot-lista").addEventListener("click", clicLista);
   $("#filtros").addEventListener("click", (e) => {
     const b = e.target.closest(".chip");
     if (b) { st.filtro = b.dataset.filtro; pintar(); }

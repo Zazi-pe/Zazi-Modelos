@@ -870,12 +870,19 @@ const DIAS_NUEVO = 14;
   let MODELOS = [];
   const porClave = new Map();          // clave del modelo -> { clave, variantes, libres, fecha }
   const modeloDe = new Map();          // id del producto -> su modelo
-  // Primero el color con más tallas disponibles; los agotados quedan al final
+  // Primero el color con más tallas disponibles
   const ordenColores = (a, b) => libresDe(b).length - libresDe(a).length || a._fecha - b._fecha || a.id - b.id;
+  /* Agotados (Stefano, Dec 9): un color sin stock (todas sus tallas agotadas en Shopify, o marcado "Agotado" en el
+     admin) no se muestra: ni su cuadrito, ni su foto, ni en la ficha. Si se agotan todos los colores, el modelo entero
+     sale del catálogo. Vuelven solos cuando Shopify tiene stock otra vez. Quitarlos del todo es tarea del admin
+     (lista "Agotados"). */
+  const seMuestra = (p) => p.estado !== "agotado";
+  const claveDe = (p) => p.filtro + "|" + (p.modelo || "#" + p.id);
+  const VISIBLES = () => PRODUCTOS.filter(seMuestra);
   function armarModelos() {
     porClave.clear(); modeloDe.clear();
-    PRODUCTOS.forEach((p) => {
-      const clave = p.filtro + "|" + (p.modelo || "#" + p.id);
+    VISIBLES().forEach((p) => {
+      const clave = claveDe(p);
       if (!porClave.has(clave)) porClave.set(clave, { clave, variantes: [] });
       porClave.get(clave).variantes.push(p);
       modeloDe.set(p.id, porClave.get(clave));
@@ -906,11 +913,12 @@ const DIAS_NUEVO = 14;
 
   function pintarFiltros() {
     // Chips de arriba: "Todos" y cada marca o categoría que tiene productos
-    const lineas = FILTROS.filter(([f]) => PRODUCTOS.some((p) => p.filtro === f));
+    const visibles = VISIBLES();
+    const lineas = FILTROS.filter(([f]) => visibles.some((p) => p.filtro === f));
     if (estado.linea !== "all" && !lineas.some(([f]) => f === estado.linea)) estado.linea = "all";
-    const generos = GENEROS.filter(([g]) => PRODUCTOS.some((p) => esDeGenero(p, g)));
+    const generos = GENEROS.filter(([g]) => visibles.some((p) => esDeGenero(p, g)));
     if (estado.genero !== "all" && !generos.some(([g]) => g === estado.genero)) estado.genero = "all";
-    const estilos = [...new Set(PRODUCTOS.map((p) => p.estilo).filter(Boolean))].sort((a, b) => a.localeCompare(b, "es"));
+    const estilos = [...new Set(visibles.map((p) => p.estilo).filter(Boolean))].sort((a, b) => a.localeCompare(b, "es"));
     const grupo = (titulo, tipo, items) => items.length < 2 ? "" : `<div class="mf-grupo"><p class="mf-etq">${esc(titulo)}</p>
       <div class="chips" role="group" aria-label="${esc(titulo)}">${items.map(([v, n]) =>
         `<button class="chip" type="button" data-${tipo}="${esc(v)}" aria-pressed="false">${esc(n)}</button>`).join("")}</div></div>`;
@@ -1206,10 +1214,11 @@ const DIAS_NUEVO = 14;
   const pantallaGrande = matchMedia("(min-width: 721px)");
   function pintarVitrina() {
     const el = $("#vitrina");
-    const p = [...PRODUCTOS].filter((x) => x.foto).sort(porFecha)[0];
+    const p = VISIBLES().filter((x) => x.foto).sort(porFecha)[0];
     if (!p) { el.hidden = true; $(".hero-in").classList.add("hero-solo"); return; }
     if (!pantallaGrande.matches) { el.innerHTML = ""; return; }      // así el celular no baja esa foto
-    if (el.childElementCount) return;
+    if (el.childElementCount && el.dataset.id === String(p.id)) return;
+    el.dataset.id = p.id;
     el.innerHTML = `
       ${p.foto ? fotoProducto(p, "360px", `width="576" height="720" alt="${esc(nombreConColor(p))}" fetchpriority="high"`) : `<div class="sin-foto" aria-hidden="true">${ICONO_ZAPATILLA}<span>Foto próximamente</span></div>`}
       <button class="hero-etiqueta" type="button" data-abrir="${p.id}">
@@ -1277,9 +1286,21 @@ const DIAS_NUEVO = 14;
   });
   guia.addEventListener("click", (e) => { if (e.target === guia || e.target.closest("[data-cerrar]")) guia.close(); });
 
+  // Color que se muestra en lugar de uno agotado: el primero del mismo modelo (el de más tallas); null si no queda ninguno
+  const reemplazoDe = (p) => seMuestra(p) ? p : ((porClave.get(claveDe(p)) || {}).variantes || [])[0] || null;
   function abrirProducto(id, opciones = {}) {
-    const p = porId.get(Number(id));
-    if (!p) return;
+    const pedido = porId.get(Number(id));
+    if (!pedido) return;
+    const p = reemplazoDe(pedido);
+    if (!p) {
+      if (modal.open) cerrarFicha();
+      else if (/^#p\d+$/.test(location.hash)) {
+        history.replaceState(null, "", location.pathname + location.search);
+        $("#catalogo").scrollIntoView({ behavior: "instant" });
+      }
+      return;
+    }
+    if (p !== pedido) opciones = { ...opciones, talla: null };
     const scrollPrevio = modal.scrollTop;
     productoAbierto = p;
     // debajo, la foto de la tarjeta (ya está bajada): se ve al instante y la versión grande la cubre al llegar
@@ -1809,6 +1830,7 @@ const DIAS_NUEVO = 14;
     calcularEstados();
     armarModelos();                                                  // orden de colores y tallas con el stock real
     pintarFiltros();
+    pintarVitrina();
     const antes = estado.carrito.length;
     estado.carrito = estado.carrito.filter(lineaValida);            // una talla que se agotó sale del carrito
     if (estado.carrito.length !== antes) guardarCarrito();
