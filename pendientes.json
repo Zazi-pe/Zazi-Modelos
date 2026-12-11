@@ -1,0 +1,12 @@
+{
+  "pendientes": [
+    {"shopify":{"id":"15622470533341","color":"Beige","sku":"2065346318088"},"filtro":"sandalias","linea":"Sandalias","nombre":"Noemi 1T9 Beige","modelo":"Noemi 1T9","genero":"mujer","color":"Beige","precio":69.9,"tallas":[35,39],"agotadas":["36","37","38","39"],"agregado":"2026-12-11"},
+    {"shopify":{"id":"15622470533341","color":"Hueso","sku":"2003222486407"},"filtro":"sandalias","linea":"Sandalias","nombre":"Noemi 1T9 Hueso","modelo":"Noemi 1T9","genero":"mujer","color":"Hueso","precio":69.9,"tallas":[35,39],"agotadas":["38","39"],"agregado":"2026-12-11"},
+    {"shopify":{"id":"15622470533341","color":"Blanco","sku":"2028857024213"},"filtro":"sandalias","linea":"Sandalias","nombre":"Noemi 1T9 Blanco","modelo":"Noemi 1T9","genero":"mujer","color":"Blanco","precio":69.9,"tallas":[35,39],"agotadas":["36","38","39"],"agregado":"2026-12-11"},
+    {"shopify":{"id":"15622470533341","color":"Negro","sku":"2035271166856"},"filtro":"sandalias","linea":"Sandalias","nombre":"Noemi 1T9 Negro","modelo":"Noemi 1T9","genero":"mujer","color":"Negro","precio":69.9,"tallas":[35,39],"agotadas":["36","37","38","39"],"agregado":"2026-12-11"},
+    {"shopify":{"id":"15622470631645","color":"Negro","sku":"2019991612633"},"filtro":"sandalias","linea":"Sandalias","nombre":"Ada S-132 Negro","modelo":"Ada S-132","genero":"mujer","color":"Negro","precio":69.9,"tallas":[35,39],"agotadas":["36","37","39"],"agregado":"2026-12-11"},
+    {"shopify":{"id":"15622470631645","color":"Blanco","sku":"2002727291462"},"filtro":"sandalias","linea":"Sandalias","nombre":"Ada S-132 Blanco","modelo":"Ada S-132","genero":"mujer","color":"Blanco","precio":69.9,"tallas":[35,39],"agotadas":["35","39"],"agregado":"2026-12-11"},
+    {"shopify":{"id":"15622470631645","color":"Beige","sku":"2042643997277"},"filtro":"sandalias","linea":"Sandalias","nombre":"Ada S-132 Beige","modelo":"Ada S-132","genero":"mujer","color":"Beige","precio":69.9,"tallas":[35,39],"agotadas":["36","37","38","39"],"agregado":"2026-12-11"},
+    {"shopify":{"id":"15622470631645","color":"Hueso","sku":"2072382946021"},"filtro":"sandalias","linea":"Sandalias","nombre":"Ada S-132 Hueso","modelo":"Ada S-132","genero":"mujer","color":"Hueso","precio":69.9,"tallas":[35,39],"agotadas":["36","37","38","39"],"agregado":"2026-12-11"}
+  ]
+}
