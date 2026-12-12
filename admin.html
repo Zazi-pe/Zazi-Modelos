@@ -82,7 +82,7 @@ textarea.input{min-height:110px;resize:vertical;line-height:1.5}
 .chip[aria-pressed="true"]{background:var(--tinta);color:#fff}
 .ayuda{font-size:.8125rem;color:var(--gris);margin:4px 0 0}
 .fila{position:relative;display:flex;flex-direction:column;gap:10px;padding:14px 0;border-bottom:1px solid var(--linea)}
-.fila.cambiada::before{content:"";position:absolute;left:-10px;top:14px;bottom:14px;width:3px;border-radius:2px;background:var(--fucsia)}
+.fila.cambiada{background:#FBEFF4;box-shadow:0 0 0 8px #FBEFF4;border-radius:2px}
 .fila-abrir{display:grid;grid-template-columns:64px 1fr auto;gap:14px;align-items:center;width:100%;padding:0;background:none;border:0;text-align:left}
 .fila-foto{width:64px;height:80px;border-radius:4px;background:var(--piedra);overflow:hidden}
 .fila-foto img{width:100%;height:100%;object-fit:cover}
@@ -96,7 +96,7 @@ textarea.input{min-height:110px;resize:vertical;line-height:1.5}
 .de-shopify{color:#2F6B2F;font-weight:600}
 .sin-shopify{color:var(--alerta);font-weight:600}
 .pendiente{color:#8A5A00;font-weight:600}
-#pendientes{margin-bottom:22px;padding-bottom:6px;border-bottom:2px solid var(--tinta)}
+#pendientes{margin-bottom:6px}
 #pendientes h2{font-size:1.15rem;margin:10px 0 2px}
 #agotados{margin-bottom:22px;padding-bottom:6px;border-bottom:2px solid var(--tinta)}
 #agotados h2{font-size:1.15rem;margin:10px 0 2px}
@@ -120,7 +120,7 @@ textarea.input{min-height:110px;resize:vertical;line-height:1.5}
 .tallas{display:flex;flex-wrap:wrap;gap:6px}
 .fila .tallas{padding-left:78px}
 .talla{min-width:46px;min-height:42px;padding:0 8px;border:1px solid #cfcfcf;border-radius:4px;background:#fff;font-size:.9375rem;font-weight:500;font-variant-numeric:tabular-nums}
-.talla[aria-pressed="true"]{background:var(--piedra);border-color:var(--piedra);color:#8f8f8f;text-decoration:line-through}
+.talla[aria-pressed="true"]{background:var(--piedra);border-color:var(--piedra);color:#5E5E5E;text-decoration:line-through}
 .vacio{padding:40px 0;text-align:center;color:var(--gris)}
 
 /* Barra para publicar */
@@ -174,6 +174,44 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   #editor[open]{animation:subir .2s ease-out}
   @keyframes subir{from{transform:translateY(14px);opacity:0}}
 }
+
+/* Página por tareas (Dec 12): Por publicar, Agotados (plegado) y Catálogo */
+.sec-t{display:flex;align-items:baseline;gap:8px;font-size:1.15rem;margin:22px 0 4px}
+.sec-t span{font-family:var(--f-texto);font-size:.9375rem;font-weight:500;color:var(--gris)}
+.vacio-sec{margin:4px 0 8px;color:var(--gris);font-size:.9375rem}
+.publicado{margin:10px 0 0;font-size:.875rem;font-weight:600;color:#1B6B3A}
+.agot-abrir{display:flex;width:100%;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;background:var(--piedra);border:0;border-radius:var(--r);padding:12px 14px;font:inherit;font-size:.9375rem;font-weight:600;text-align:left;color:var(--tinta);cursor:pointer}
+.agot-abrir small{font-weight:500;color:var(--gris)}
+.agot-abrir svg{flex:none;transition:transform .2s}
+#agotados.abierto .agot-abrir svg{transform:rotate(180deg)}
+#agotados:not(.abierto) .ayuda,#agotados:not(.abierto) #agot-lista{display:none}
+#agotados .ayuda{margin-top:10px}
+/* Un renglón por modelo; se abre para ver sus colores */
+.modelo{border-bottom:1px solid var(--linea)}
+.modelo>summary{display:grid;grid-template-columns:64px 1fr auto;gap:12px;align-items:center;padding:12px 0;cursor:pointer;list-style:none}
+.modelo>summary::-webkit-details-marker{display:none}
+.modelo .m-foto{width:64px;height:64px;background:var(--piedra);overflow:hidden}
+.modelo .m-foto img{width:100%;height:100%;object-fit:cover;display:block}
+.modelo .m-nombre{display:block;font-weight:600}
+.modelo .m-datos{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin-top:4px;font-size:.875rem;color:var(--gris)}
+.modelo .m-puntos{display:inline-flex;gap:4px}
+.modelo .m-puntos i{width:14px;height:14px;border:1px solid rgba(0,0,0,.15);display:inline-block}
+.modelo .m-mas{font-size:.875rem;font-weight:600;white-space:nowrap;display:flex;align-items:center;gap:6px}
+.modelo .m-mas svg{transition:transform .2s}
+.modelo[open] .m-mas svg{transform:rotate(180deg)}
+.modelo .colores-lista{padding:0 0 8px 16px;border-left:2px solid var(--linea);margin-left:31px}
+/* Editor: lo de todos los días arriba, lo demás en «Más opciones» */
+.ed-mas-opc{border-top:1px solid var(--linea);padding-top:4px}
+.ed-mas-opc>summary{display:flex;align-items:center;justify-content:space-between;padding:12px 0;font-weight:600;cursor:pointer;list-style:none}
+.ed-mas-opc>summary::-webkit-details-marker{display:none}
+.ed-mas-opc>summary svg{transition:transform .2s}
+.ed-mas-opc[open]>summary svg{transform:rotate(180deg)}
+.ed-mas-in{display:flex;flex-direction:column;gap:18px;padding-bottom:12px}
+#ed-shopify-acc::before{content:"Conexión con Shopify";display:block;font-size:.875rem;font-weight:600;margin-bottom:2px}
+#ed-oferta-c .dos{align-items:end}
+/* Tallas de Shopify: solo se leen, como texto */
+.fila span.talla{background:none;border-color:transparent;min-width:0;padding:0 5px;color:var(--tinta)}
+.fila span.talla[aria-pressed="true"]{color:#5E5E5E;background:none;border-color:transparent}
 </style>
 </head>
 <body>
@@ -219,18 +257,19 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
         <button class="btn btn-negro" type="button" id="nuevo">Nuevo</button>
       </div>
       <div class="chips" id="filtros" role="group" aria-label="Filtrar por línea"></div>
-      <p class="ayuda">Toca una talla para marcarla agotada. Toca el producto para editarlo. Los productos de Shopify se actualizan solos.</p>
+      <p class="publicado" id="publicado" role="status" hidden></p>
     </div>
-    <section id="pendientes" aria-labelledby="pend-t" hidden>
-      <h2 id="pend-t">Pendientes de publicar <span id="pend-n"></span></h2>
-      <p class="ayuda">Llegaron desde Nuevos modelos y ya están conectados a Shopify. Toca uno, elige el color del cuadrito y publícalo. La foto sale de Shopify (se pone en ZAZI POS → Productos → Fotos); sin foto no se puede publicar.</p>
+    <section id="pendientes" aria-labelledby="pend-t">
+      <h2 class="sec-t" id="pend-t">Por publicar <span id="pend-n"></span></h2>
+      <p class="ayuda">Llegan de ZAZI POS. Toca uno, elige el color del cuadrito y publícalo.</p>
       <div id="pend-lista"></div>
     </section>
-    <section id="agotados" aria-labelledby="agot-t" hidden>
-      <h2 id="agot-t">Agotados <span id="agot-n"></span></h2>
+    <section id="agotados" aria-label="Agotados" hidden>
+      <button class="agot-abrir" type="button" id="agot-abrir" aria-expanded="false" aria-controls="agot-lista"><span>Agotados <small id="agot-n"></small></span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
       <p class="ayuda">No se ven en la tienda: no tienen stock en Shopify (o están marcados Agotado). Si llega stock, vuelven solos a la tienda y salen de esta lista. Para quitar uno del catálogo, tócalo y usa «Eliminar producto».</p>
       <div id="agot-lista"></div>
     </section>
+    <h2 class="sec-t" id="cat-t">Catálogo <span id="cat-n"></span></h2>
     <div id="lista"></div>
   </section>
 </main>
@@ -275,7 +314,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
       </div>
       <label class="campo">Nombre completo
         <input class="input" id="ed-nombre" autocomplete="off">
-        <small>Se arma solo con el modelo y el color. Sale en el pedido de WhatsApp. En la tienda se ve el modelo.</small>
+        <small>Es el nombre que ven los clientes en la tienda y en el pedido. Se arma una vez con la marca, el modelo y el color; después no cambia solo.</small>
       </label>
       <label class="campo">Estilo
         <input class="input" id="ed-estilo" list="ed-estilos" autocomplete="off" placeholder="Ej. Running">
@@ -327,11 +366,12 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 
       <fieldset class="campo" id="ed-oferta-c">
         <legend>Descuento</legend>
+        <small id="ed-oferta-base"></small>
         <div class="dos">
-          <label class="campo">% de descuento
+          <label class="campo">Descuento (%)
             <input class="input" id="ed-pct" type="number" inputmode="decimal" step="1" min="1" max="99" placeholder="Ej. 20">
           </label>
-          <label class="campo">Precio con descuento (S/)
+          <label class="campo">Precio final (S/)
             <input class="input" id="ed-oferta" type="number" inputmode="decimal" step="0.01" min="0" placeholder="Ej. 49.90">
           </label>
         </div>
@@ -369,7 +409,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
       </label>
 
       <fieldset class="campo">
-        <legend>Etiqueta "Nuevo"</legend>
+        <legend>Etiqueta «Nuevo»</legend>
         <div class="seg">
           <label><input type="radio" name="ed-nuevo" value="auto"><span>Automático</span></label>
           <label><input type="radio" name="ed-nuevo" value="si"><span>Sí</span></label>
@@ -597,6 +637,12 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   }
 
   let temporizador;
+  // queda a la vista para no publicar dos veces mientras la tienda se actualiza
+  function marcarPublicado() {
+    const h = new Date().toLocaleTimeString("es-PE", { hour: "numeric", minute: "2-digit", timeZone: "America/Lima" });
+    $("#publicado").textContent = "Publicado a las " + h + " · la tienda se actualiza en 1 o 2 minutos.";
+    $("#publicado").hidden = false;
+  }
   function avisar(texto, malo) {
     const el = $("#aviso");
     el.textContent = texto;
@@ -629,12 +675,13 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     const palabras = norm(st.busqueda).split(/\s+/).filter(Boolean);
     const lista = d.productos
       .filter((p) => (st.filtro === "all" || p.filtro === st.filtro) && palabras.every((w) => norm(p.nombre + " " + p.linea + " " + (p.estilo || "")).includes(w)))
+      .filter((p) => !agotadoAhora(p))             // los agotados tienen su propia sección
       .sort((a, b) => b.id - a.id);
-    $("#lista").innerHTML = lista.length ? lista.map((p) => fila(p, ids.has(p.id))).join("")
+    $("#cat-n").textContent = "(" + new Set(lista.map((p) => p.filtro + "|" + p.modelo)).size + " modelos)";
+    $("#lista").innerHTML = lista.length ? porModelo(lista, ids)
       : `<p class="vacio">${d.productos.length ? "Ningún producto coincide con la búsqueda." : "Aún no hay productos. Toca Nuevo para añadir el primero."}</p>`;
 
     const pend = st.pendientes;
-    $("#pendientes").hidden = !pend.length;
     $("#pend-n").textContent = "(" + pend.length + ")";
     $("#pend-lista").innerHTML = pend.map((x, i) => {
       const vivo = st.vivoPend.get(clavePend(x)), foto = vivo && vivo.foto;
@@ -646,13 +693,13 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
           <span>${esc(x.linea || "")}</span><span class="pendiente">${falta}</span><span class="de-shopify">Shopify</span></span></span>
         <span class="fila-editar">Publicar</span>
       </button></article>`;
-    }).join("");
+    }).join("") || '<p class="vacio-sec">Nada por publicar. Los modelos nuevos de ZAZI POS aparecen aquí.</p>';
 
     /* Agotados (Stefano, Dec 9): los colores sin stock ahora (Shopify en vivo; mientras no responde, lo guardado) o
        marcados Agotado. La tienda no los muestra. Sin plazo: quien revisa el admin decide eliminarlos. Por modelo. */
     const agotados = d.productos.filter(agotadoAhora);
     $("#agotados").hidden = !agotados.length;
-    $("#agot-n").textContent = "(" + agotados.length + ")";
+    $("#agot-n").textContent = agotados.length + (agotados.length === 1 ? " color sin stock · no se ve en la tienda" : " colores sin stock · no se ven en la tienda");
     const grupos = new Map();
     agotados.forEach((p) => {
       const clave = p.filtro + "|" + (p.modelo || "#" + p.id);
@@ -671,6 +718,27 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     $("#barra-txt").textContent = n === 1 ? "1 cambio sin publicar" : n + " cambios sin publicar";
   }
 
+  /* Catálogo: un renglón por modelo (como en la tienda) que se abre para ver sus colores; un modelo de un solo
+     color sale como su fila. Un modelo con cambios sin publicar se muestra abierto. */
+  function porModelo(lista, ids) {
+    const grupos = new Map();
+    lista.forEach((p) => { const k = p.filtro + "|" + p.modelo; if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(p); });
+    return [...grupos.values()].map((g) => {
+      if (g.length === 1) return fila(g[0], ids.has(g[0].id));
+      const precios = g.map((p) => { const v = p.shopify && st.vivo.get(p.id); return (v && v.precio) || p.precio; }).filter((x) => x != null);
+      const min = Math.min(...precios), max = Math.max(...precios);
+      const cambiados = g.filter((p) => ids.has(p.id)).length;
+      const foto = fotoActual(g[0]) ? imgFoto(fotoActual(g[0]), "") : "";
+      const nombre = norm(g[0].modelo).startsWith(norm(g[0].linea)) ? g[0].modelo : g[0].linea + " " + g[0].modelo;
+      const puntos = g.map((p) => { const c = p.colores || []; return `<i style="background:${c.length > 1 ? `linear-gradient(135deg,${c[0]} 50%,${c[1]} 50%)` : c[0] || "#E6E6E6"}" title="${esc(p.color)}"></i>`; }).join("");
+      return `<details class="modelo"${cambiados ? " open" : ""}><summary>
+        <span class="m-foto">${foto}</span>
+        <span><span class="m-nombre">${esc(nombre)}</span><span class="m-datos"><span class="m-puntos">${puntos}</span><span>${g.length} colores</span><span>${precios.length ? (min === max ? soles(min) : soles(min) + " – " + soles(max)) : ""}</span>${g.some((p) => p.oferta) ? '<span class="con-oferta">Con descuento</span>' : ""}${cambiados ? `<span class="pendiente">${cambiados} con cambios</span>` : ""}</span></span>
+        <span class="m-mas">Ver colores <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span>
+      </summary><div class="colores-lista">${g.map((p) => fila(p, ids.has(p.id))).join("")}</div></details>`;
+    }).join("");
+  }
+
   function fila(p, cambiada) {
     // conectado a Shopify: se muestran los datos actuales de Shopify (las tallas no se tocan aquí)
     const vivo = p.shopify ? st.vivo.get(p.id) : null;
@@ -681,7 +749,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     const datos = [
       v.precio != null && p.oferta > 0 && p.oferta < v.precio ? `<span class="con-oferta">${soles(p.oferta)}<s>${soles(v.precio)}</s></span>`
         : `<span>${v.precio == null ? "Precio por confirmar" : soles(v.precio)}</span>`,
-      `<span class="estado-${esc(p.estado)}">${esc(ESTADOS[p.estado] || p.estado)}</span>`,
+      p.estado === "disponible" && agotadoAhora(p) ? '<span class="estado-agotado">Sin stock</span>' : `<span class="estado-${esc(p.estado)}">${esc(ESTADOS[p.estado] || p.estado)}</span>`,
       !p.shopify ? '<span class="sin-shopify">Sin conectar a Shopify</span>'
         : vivo || !st.vivoListo ? '<span class="de-shopify">Shopify</span>' : '<span class="sin-shopify">Shopify: no se encontró</span>',
       esNuevo(p) ? '<span class="es-nuevo">Nuevo</span>' : "",
@@ -721,6 +789,23 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     const marca = linea && !norm(modelo).split(/[^a-z0-9]+/).includes(norm(linea).replace(/[^a-z0-9]/g, "")) && !norm(modelo).startsWith(norm(linea)) ? linea : "";
     return [marca, modelo, $("#ed-color").value.trim()].filter(Boolean).join(" ");
   };
+
+  /* Orden del editor (Dec 12): foto y Shopify, cuadrito, descuento, nombre, estilo, para, descripción (y precio y
+     tallas si no está en Shopify). Lo que casi no cambia va en «Más opciones», abierto en un producto nuevo o sin Shopify. */
+  (function ordenarEditor() {
+    const cuerpo = $(".ed-cuerpo"), cerca = (sel, c) => $(sel).closest(c);
+    const arriba = [$(".foto-ed"), cerca("#ed-shopify-estado", ".campo"), cerca("#ed-c1", ".campo"), $("#ed-oferta-c"), cerca("#ed-nombre", ".campo"),
+      cerca("#ed-estilo", ".campo"), cerca("input[name=ed-genero]", "fieldset"), $("#ed-desc-c"), $("#ed-precio-c"), $("#ed-tallas-c"), $("#ed-agotadas-c")];
+    const mas = [cerca("#ed-linea", ".campo"), $("#ed-nueva-c"), cerca("#ed-modelo", ".dos"), cerca("#ed-pequeno", ".campo"),
+      cerca("input[name=ed-estado]", "fieldset"), cerca("input[name=ed-nuevo]", "fieldset"), $("#ed-shopify-acc"), $("#ed-pend-acc"), $("#ed-mas")];
+    const det = document.createElement("details");
+    det.className = "ed-mas-opc";
+    det.innerHTML = '<summary>Más opciones <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary><div class="ed-mas-in"></div>';
+    arriba.forEach((n) => cuerpo.appendChild(n));
+    cuerpo.appendChild(det);
+    mas.forEach((n) => det.lastElementChild.appendChild(n));
+    cuerpo.appendChild($("#ed-error"));
+  })();
 
   function abrirEditor(p, titulo, pendiente) {
     const nuevo = !p.id;
@@ -793,6 +878,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 
     pintarFotoEditor(); pintarMuestra(); pintarTallasEditor(); pintarPrecio(); ed.cambiando = false; $("#ed-sku").value = ""; pintarShopify();
     abrirOferta(p);
+    $(".ed-mas-opc").open = !p.id || !p.shopify;   // nuevo o sin Shopify: Línea, Modelo y Color hacen falta
     if (!editor.open) editor.showModal();
     $(".ed-cuerpo").scrollTop = 0;
   }
@@ -1069,6 +1155,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
       await cargar();
       pintar();
       avisar("Publicado. La tienda se actualiza en 1 o 2 minutos.");
+      marcarPublicado();
     } catch (e) {
       if (e.conflicto || e.status === 409 || e.status === 422) errorEditor("El catálogo cambió desde otro lugar. Cierra, toca Descartar (o recarga la página) y vuelve a publicarlo.");
       else if (e.status === 401) { errorEditor("Tu token venció o fue revocado. Cierra y entra con uno nuevo."); }
@@ -1168,6 +1255,9 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     pintarMuestra();
   });
   $("#ed-sin-precio").addEventListener("change", pintarPrecio);
+  $("#agot-abrir").addEventListener("click", () => {
+    $("#agot-abrir").setAttribute("aria-expanded", $("#agotados").classList.toggle("abierto"));
+  });
   /* ---------- Descuento (solo en el catálogo; Shopify y ZAZI POS siguen con su precio) ----------
      Se escribe el % o el precio rebajado y el otro se calcula. Con % el precio se redondea hacia arriba al sol entero.
      Se guarda `oferta` (el precio rebajado). Por defecto va a todos los colores del modelo. */
@@ -1203,6 +1293,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     else if (!(n > 0 && n < base)) { t = "El precio con descuento debe ser menor que " + soles(base) + "."; mal = true; }
     else t = "En la tienda: " + soles(n) + " (antes " + soles(base) + ", -" + Math.round((1 - n / base) * 100) + "%).";
     nota.textContent = t; nota.classList.toggle("mal", mal);
+    $("#ed-oferta-base").textContent = base ? "Precio" + (ed.shopify ? " en Shopify" : "") + ": " + soles(base) : "";
     $("#ed-oferta-quitar").hidden = $("#ed-oferta").value === "";
   }
   $("#ed-pct").addEventListener("input", () => {
@@ -1328,6 +1419,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
       await cargar();
       pintar();
       avisar("Publicado. La tienda se actualiza en 1 o 2 minutos.");
+      marcarPublicado();
     } catch (e) {
       if (e.conflicto || e.status === 409 || e.status === 422) avisar("El catálogo cambió desde otro lugar mientras editabas. Toca Descartar para cargar la versión nueva y vuelve a hacer tus cambios.", true);
       else if (e.status === 401) { avisar("Tu token venció o fue revocado. Entra con uno nuevo; tus cambios siguen aquí.", true); token = ""; mostrarAcceso(); }
@@ -1391,11 +1483,11 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   });
 
   /* ---------- Arranque ---------- */
-  $("#cab-t").textContent = CAT.titulo;
+  $("#cab-t").textContent = "Admin " + CAT.titulo;
   $("#ed-linea-t").textContent = CAT.grupo.charAt(0).toUpperCase() + CAT.grupo.slice(1);
   $("#ed-nueva-t").textContent = "Nombre de la nueva " + CAT.grupo;
   document.title = "ZAZI " + CAT.titulo + " — Admin";
-  $("#otro-admin").textContent = CAT.otroTitulo;
+  $("#otro-admin").textContent = "Ir a " + CAT.otroTitulo;
   $("#otro-admin").href = "../" + CATALOGOS[CAT.otro].repo.split("/")[1] + "/admin.html";
   (async () => {
     if (!token) { mostrarAcceso(); return; }
