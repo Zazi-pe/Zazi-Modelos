@@ -20,7 +20,7 @@
 <link rel="preconnect" href="https://cdn.shopify.com">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Figtree:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Figtree:wght@500;600;700&family=Barlow+Condensed:wght@600&display=swap" rel="stylesheet">
 <style>
 /* ============================================================
    ZAZI — estilos
@@ -447,7 +447,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
    botones rectos. Solo el título de la portada (escritorio) conserva Oswald. ---------- */
 :root{--f-titulo:var(--f-texto);--radio:0px}
 h1,h2{font-weight:700;letter-spacing:-.02em;text-transform:none;line-height:1.05}
-.franja{background:var(--tinta);font-weight:600;letter-spacing:.02em}
+.franja{font-weight:600;letter-spacing:.02em}
 .cabecera-in{grid-template-columns:1fr auto 1fr}
 .cab-izq{display:none;justify-self:start;align-items:center}
 .cab-buscar{display:none;width:44px;height:44px;place-items:center;background:none;border:0;padding:0}
@@ -489,6 +489,26 @@ h1,h2{font-weight:700;letter-spacing:-.02em;text-transform:none;line-height:1.05
   #mi-talla{position:sticky;top:var(--alto-cab);z-index:20;background:#fff;margin:0 -16px 10px;padding:8px 16px;border-bottom:1px solid var(--linea)}
   .herramientas{grid-template-columns:minmax(0,1fr) 140px}
 }
+
+/* Títulos de sección en letra condensada (como "Gifts under $30" de Kylie Cosmetics) */
+#catalogo h2,#como-comprar h2,#contacto h2{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-weight:600;text-transform:uppercase;letter-spacing:0;line-height:.95}
+#catalogo h2{font-size:2.75rem}
+@media (max-width:720px){#catalogo h2{font-size:2.4rem}}
+/* Marcas como control segmentado (tipo iPhone): una barra gris, la elegida en blanco con sombra */
+#filtros{background:var(--piedra);border-radius:12px;padding:4px;gap:2px;width:max-content;max-width:100%}
+#filtros .chip{background:none;border-radius:9px;min-height:36px;padding:0 16px;color:#555}
+#filtros .chip:hover{background:rgba(0,0,0,.04)}
+#filtros .chip[aria-pressed="true"]{background:#fff;color:var(--tinta);box-shadow:0 1px 4px rgba(0,0,0,.15)}
+#filtros .chip-filtros{margin-left:6px;background:#fff;border:0;border-radius:9px;color:var(--tinta)}
+.mt-etq{text-transform:none;letter-spacing:0;font-size:.9375rem;font-weight:700}
+.mt:not(.mt-elegida){background:var(--piedra);border:0;border-radius:9px}
+.mt:not(.mt-elegida):hover{background:var(--linea)}
+/* Descuentos (estilo Fashion Nova): precio rebajado en rojo, el de antes tachado en gris, -N% en la foto */
+.p-oferta{color:var(--alerta);font-weight:700}
+.p-antes{color:var(--gris);font-weight:500;text-decoration:line-through;margin-left:8px}
+.card-media .etiqueta.oferta{background:var(--alerta);color:#fff;border-radius:999px;font-weight:700}
+.card-media .etiqueta.oferta + .tag-nuevo{top:44px}
+.c-precio .p-antes{display:block;margin:0;font-size:.875rem}
 </style>
 </head>
 <body>
@@ -754,7 +774,12 @@ const DIAS_NUEVO = 14;
   const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const soles = (n) => "S/ " + n.toFixed(2);
   const consultar = (p) => p.precio == null;                  // sin precio: se consulta por WhatsApp
-  const precioTxt = (p) => (consultar(p) ? "Consultar precio" : soles(p.precio));
+  // Descuento: `oferta` es el precio rebajado que pone el admin (solo en el catálogo). Vale si es menor que el precio.
+  const conOferta = (p) => !consultar(p) && typeof p.oferta === "number" && p.oferta > 0 && p.oferta < p.precio;
+  const precioFinal = (p) => (conOferta(p) ? p.oferta : p.precio);
+  const pctOferta = (p) => Math.round((1 - p.oferta / p.precio) * 100);
+  const precioTxt = (p) => consultar(p) ? "Consultar precio"
+    : conOferta(p) ? `<span class="p-oferta">${soles(p.oferta)}</span><s class="p-antes">${soles(p.precio)}</s>` : soles(p.precio);
   const norm = (t) => String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   const wa = (texto) => "https://wa.me/" + TIENDA.whatsapp + (texto ? "?text=" + encodeURIComponent(texto) : "");
 
@@ -820,7 +845,7 @@ const DIAS_NUEVO = 14;
     return t.map(String);
   }
   const esUnica = (p) => tallasDe(p).length === 1 && tallasDe(p)[0] === "Único";
-  function precioLinea(p, cant) { return consultar(p) ? 0 : p.precio * cant; }
+  function precioLinea(p, cant) { return consultar(p) ? 0 : precioFinal(p) * cant; }
   // Tallas que se pueden comprar ahora de un color
   const libresDe = (p) => p.estado !== "disponible" ? [] : tallasDe(p).filter((t) => !(p.agotadas || []).map(String).includes(t));
   // En la tarjeta, la ficha y el pedido se ve el nombre completo (p.nombre, del admin: Línea + Modelo + Color)
@@ -1004,7 +1029,7 @@ const DIAS_NUEVO = 14;
       lista.push({ m, p: elegido && entran.includes(elegido) ? elegido : entran[0] });
     });
     const nuevos = (a, b) => b.m.fecha - a.m.fecha || b.p.id - a.p.id;
-    const valor = (x, vacio) => (consultar(x.p) ? vacio : x.p.precio);
+    const valor = (x, vacio) => (consultar(x.p) ? vacio : precioFinal(x.p));
     // "Recomendados": primero los modelos con más tallas disponibles, para que casi todos vean su talla arriba
     if (estado.orden === "destacados") lista.sort((a, b) => b.m.libres.size - a.m.libres.size || nuevos(a, b));
     if (estado.orden === "nuevos") lista.sort(nuevos);
@@ -1034,7 +1059,8 @@ const DIAS_NUEVO = 14;
   function fotoCard(v, conImagen, prioridad, siguiente) {
     const marca = v.estado === "agotado" ? '<span class="etiqueta agotado">Agotado</span>'
       : v.estado === "proximamente" ? '<span class="etiqueta">Próximamente</span>' : "";
-    const nuevo = v.estado === "disponible" && esNuevo(v) ? '<span class="tag-nuevo">Nuevo</span>' : "";
+    const nuevo = (conOferta(v) ? `<span class="etiqueta oferta">-${pctOferta(v)}%</span>` : "") +
+      (v.estado === "disponible" && esNuevo(v) ? '<span class="tag-nuevo">Nuevo</span>' : "");
     return `<a class="card-foto${v.estado === "agotado" ? " agotado" : ""}" href="#p${v.id}" data-abrir-card="${v.id}"${conImagen ? "" : " data-sin-cargar"}${siguiente ? " data-siguiente" : ""} tabindex="-1" aria-hidden="true">${conImagen ? imgCard(v, prioridad) : ""}${marca}${nuevo}</a>`;
   }
   function ponerFoto(a) {
@@ -1425,7 +1451,7 @@ const DIAS_NUEVO = 14;
 
   // Texto del botón (solo texto fijo + precio): "Añadir al carrito - S/ 69.90"
   function textoAgregar(p) {
-    return consultar(p) ? "Añadir al carrito" : `<span>Añadir<span class="m-al-carrito"> al carrito</span> - ${soles(p.precio)}</span>`;
+    return consultar(p) ? "Añadir al carrito" : `<span>Añadir<span class="m-al-carrito"> al carrito</span> - ${soles(precioFinal(p))}</span>`;
   }
 
   function elegirTalla(boton) {
@@ -1551,7 +1577,7 @@ const DIAS_NUEVO = 14;
             <span class="c-nombre">${esc(nombreVisible(p))}</span>
             <span class="c-meta">${p.color ? esc(p.color) + " · " : ""}${l.talla === "Único" ? "Talla única" : "Talla " + esc(l.talla)}</span>
             <div class="c-fila">
-              <span class="c-precio">${consultar(p) ? "Por confirmar" : soles(precioLinea(p, l.cant))}</span>
+              <span class="c-precio">${consultar(p) ? "Por confirmar" : conOferta(p) ? `<span class="p-oferta">${soles(precioLinea(p, l.cant))}</span><s class="p-antes">${soles(p.precio * l.cant)}</s>` : soles(precioLinea(p, l.cant))}</span>
               <div class="cant">
                 <button type="button" data-menos="${i}" aria-label="Quitar uno">−</button>
                 <output aria-live="polite">${l.cant}</output>
@@ -1689,7 +1715,7 @@ const DIAS_NUEVO = 14;
     const lineas = estado.carrito.map((l) => {
       const p = porId.get(l.id);
       const talla = l.talla === "Único" ? "talla única" : "talla " + l.talla;
-      return `• ${l.cant} × ${conReferencia(p)}, ${talla} — ${consultar(p) ? "precio por confirmar" : soles(precioLinea(p, l.cant))}`;
+      return `• ${l.cant} × ${conReferencia(p)}, ${talla} — ${consultar(p) ? "precio por confirmar" : soles(precioLinea(p, l.cant)) + (conOferta(p) ? " (oferta, antes " + soles(p.precio * l.cant) + ")" : "")}`;
     });
     const hayPorConfirmar = estado.carrito.some((l) => consultar(porId.get(l.id)));
     const partes = ["Hola " + TIENDA.nombre + ", quiero hacer este pedido:", "", ...lineas, "",

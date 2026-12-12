@@ -67,6 +67,11 @@
 
       // precio
       if (p.precio !== null && !(typeof p.precio === "number" && p.precio > 0)) err(p, "El precio no es válido (debe ser un número o \"por confirmar\").");
+      // descuento (solo del catálogo): precio rebajado, menor que el precio
+      if (p.oferta !== undefined) {
+        if (!(typeof p.oferta === "number" && p.oferta > 0)) err(p, "El precio con descuento no es válido (debe ser un número).");
+        else if (p.precio == null || p.oferta >= p.precio) aviso(p, "Su descuento no se ve: el precio con descuento no es menor que el precio.");
+      }
 
       // tallas
       const t = Array.isArray(p.tallas) ? p.tallas : [];

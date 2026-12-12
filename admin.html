@@ -58,6 +58,10 @@ main{max-width:760px;margin:0 auto;padding:16px}
 textarea.input{min-height:110px;resize:vertical;line-height:1.5}
 .campo{display:flex;flex-direction:column;gap:6px;font-size:.875rem;font-weight:600;min-width:0;border:0;padding:0;margin:0}
 .campo legend{padding:0;margin-bottom:6px}
+#ed-oferta-c small.mal{color:var(--alerta);font-weight:500}
+#ed-oferta-c .lnk{align-self:flex-start;padding:8px 0}
+.con-oferta{color:var(--alerta);font-weight:600}
+.con-oferta s{color:var(--gris);font-weight:400;margin-left:4px}
 .campo small{font-weight:400;color:var(--gris);font-size:.8125rem}
 .check{display:flex;align-items:center;gap:10px;font-size:.9375rem;font-weight:500;min-height:44px}
 .check input{width:20px;height:20px;accent-color:#000;flex:none}
@@ -321,6 +325,21 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
         <label class="check" style="align-self:end"><input type="checkbox" id="ed-sin-precio"> Por confirmar</label>
       </div>
 
+      <fieldset class="campo" id="ed-oferta-c">
+        <legend>Descuento</legend>
+        <div class="dos">
+          <label class="campo">% de descuento
+            <input class="input" id="ed-pct" type="number" inputmode="decimal" step="1" min="1" max="99" placeholder="Ej. 20">
+          </label>
+          <label class="campo">Precio con descuento (S/)
+            <input class="input" id="ed-oferta" type="number" inputmode="decimal" step="0.01" min="0" placeholder="Ej. 49.90">
+          </label>
+        </div>
+        <small id="ed-oferta-nota"></small>
+        <label class="check" id="ed-oferta-todos-c"><input type="checkbox" id="ed-oferta-todos" checked> <span id="ed-oferta-todos-t"></span></label>
+        <button class="lnk" type="button" id="ed-oferta-quitar">Quitar descuento</button>
+      </fieldset>
+
       <div class="campo" id="ed-tallas-c">
         <span>Tallas</span>
         <div class="dos" id="ed-rango">
@@ -406,7 +425,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   const RAMA = "main";
   const CLAVE_TOKEN = "zazi-admin-token";        // el mismo token sirve para los dos catálogos
   const DIAS_NUEVO = 14;                          // igual que en index.html
-  const ORDEN = ["id", "shopify", "filtro", "linea", "nombre", "modelo", "estilo", "genero", "pequeno", "color", "colores", "precio", "tallas", "agotadas", "estado", "nuevo", "creado", "foto", "descripcion"];
+  const ORDEN = ["id", "shopify", "filtro", "linea", "nombre", "modelo", "estilo", "genero", "pequeno", "color", "colores", "precio", "oferta", "tallas", "agotadas", "estado", "nuevo", "creado", "foto", "descripcion"];
   const ESTADOS = { disponible: "Disponible", agotado: "Agotado", proximamente: "Próximamente" };
 
   const $ = (s, el = document) => el.querySelector(s);
@@ -660,7 +679,8 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     const tallas = tallasDe(v);
     const foto = fotoActual(p) ? imgFoto(fotoActual(p), "") : "";
     const datos = [
-      `<span>${v.precio == null ? "Precio por confirmar" : soles(v.precio)}</span>`,
+      v.precio != null && p.oferta > 0 && p.oferta < v.precio ? `<span class="con-oferta">${soles(p.oferta)}<s>${soles(v.precio)}</s></span>`
+        : `<span>${v.precio == null ? "Precio por confirmar" : soles(v.precio)}</span>`,
       `<span class="estado-${esc(p.estado)}">${esc(ESTADOS[p.estado] || p.estado)}</span>`,
       !p.shopify ? '<span class="sin-shopify">Sin conectar a Shopify</span>'
         : vivo || !st.vivoListo ? '<span class="de-shopify">Shopify</span>' : '<span class="sin-shopify">Shopify: no se encontró</span>',
@@ -772,6 +792,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     $("#ed-error").hidden = true;
 
     pintarFotoEditor(); pintarMuestra(); pintarTallasEditor(); pintarPrecio(); ed.cambiando = false; $("#ed-sku").value = ""; pintarShopify();
+    abrirOferta(p);
     if (!editor.open) editor.showModal();
     $(".ed-cuerpo").scrollTop = 0;
   }
@@ -950,6 +971,12 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
       if (ed.colores.length === 1 && ed.colores[0].toUpperCase() === "#E6E6E6") return errorEditor("Elige el color del cuadrito para publicar.");
     }
     const anterior = ed.id ? porId(ed.id) : {};
+    const ofertaTxt = $("#ed-oferta").value, oferta = ofertaTxt === "" ? undefined : Math.round(numero(ofertaTxt) * 100) / 100;
+    if (oferta !== undefined) {
+      const base = precioBase();
+      if (!base) return errorEditor("Un producto sin precio no puede tener descuento. Quita el descuento o pon el precio.");
+      if (!(oferta > 0 && oferta < base)) return errorEditor("El precio con descuento debe ser menor que " + soles(base) + ".");
+    }
     // Conectado a Shopify: precio y tallas salen de ahí (se guardan como respaldo)
     let deShopify = null;
     if (ed.shopify) {
@@ -982,6 +1009,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
       filtro, linea, nombre, modelo, estilo, genero, pequeno, color,
       colores: ed.colores.slice(),
       ...valores,
+      oferta,
       estado: ($("input[name=ed-estado]:checked") || {}).value || "disponible",
       nuevo: valorNuevo === "auto" ? undefined : valorNuevo,
       creado: anterior.creado || hoy(),
@@ -996,6 +1024,16 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
       if (x.estilo !== p.estilo || x.genero !== p.genero || x.pequeno !== p.pequeno)
         reemplazar(ordenar({ ...x, estilo: p.estilo, genero: p.genero, pequeno: p.pequeno }));
     });
+    // descuento: por defecto a todos los colores del modelo (con % se calcula sobre el precio de cada color)
+    if (ed.ofertaTocada && $("#ed-oferta-todos").checked && !$("#ed-oferta-todos-c").hidden) {
+      st.datos.productos.forEach((x) => {
+        if (x.id === p.id || x.filtro !== p.filtro || x.modelo !== p.modelo) return;
+        const vivo = x.shopify && st.vivo.get(x.id), base = (vivo && vivo.precio) || x.precio;
+        let nueva = oferta === undefined || !base ? undefined : ed.ofertaPct != null ? conPct(base, ed.ofertaPct) : oferta;
+        if (nueva !== undefined && !(nueva < base)) nueva = undefined;
+        if (nueva !== x.oferta) reemplazar(ordenar({ ...x, oferta: nueva }));
+      });
+    }
     if (deShopify) st.vivo.set(p.id, deShopify); else st.vivo.delete(p.id);
     editor.close();
     pintar();
@@ -1130,6 +1168,63 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     pintarMuestra();
   });
   $("#ed-sin-precio").addEventListener("change", pintarPrecio);
+  /* ---------- Descuento (solo en el catálogo; Shopify y ZAZI POS siguen con su precio) ----------
+     Se escribe el % o el precio rebajado y el otro se calcula. Con % el precio se redondea hacia arriba al sol entero.
+     Se guarda `oferta` (el precio rebajado). Por defecto va a todos los colores del modelo. */
+  const numero = (v) => parseFloat(String(v).replace(",", "."));
+  const conPct = (base, pct) => Math.ceil(base * (1 - pct / 100) - 1e-9);
+  function precioBase() {
+    if (ed.shopify) {
+      const info = st.shopifyInfo.get(ed.shopify.id), d = ZS && info ? ZS.datosDe(info, ed.shopify.color) : null;
+      const vivo = ed.id && st.vivo.get(ed.id), guardado = ed.pendiente || (ed.id && porId(ed.id)) || {};
+      return (d && d.precio) || (vivo && vivo.precio) || guardado.precio || null;
+    }
+    if ($("#ed-sin-precio").checked) return null;
+    const n = numero($("#ed-precio").value);
+    return n > 0 ? n : null;
+  }
+  const hermanosOferta = () => ed.id ? st.datos.productos.filter((x) => x.id !== ed.id && x.filtro === porId(ed.id).filtro && x.modelo === porId(ed.id).modelo) : [];
+  function abrirOferta(p) {
+    ed.ofertaPct = null; ed.ofertaTocada = false;
+    $("#ed-oferta").value = p.oferta > 0 ? p.oferta : "";
+    const base = precioBase();
+    $("#ed-pct").value = p.oferta > 0 && base ? Math.round((1 - p.oferta / base) * 100) : "";
+    const otros = ed.pendiente ? [] : hermanosOferta();
+    $("#ed-oferta-todos-c").hidden = !otros.length;
+    $("#ed-oferta-todos").checked = true;
+    $("#ed-oferta-todos-t").textContent = "Aplicar a los " + (otros.length + 1) + " colores de " + (p.modelo || "este modelo");
+    pintarOferta();
+  }
+  function pintarOferta() {
+    const base = precioBase(), n = numero($("#ed-oferta").value), nota = $("#ed-oferta-nota");
+    let t = "", mal = false;
+    if ($("#ed-oferta").value === "") t = "Sin descuento.";
+    else if (!base) { t = "Primero pon el precio."; mal = true; }
+    else if (!(n > 0 && n < base)) { t = "El precio con descuento debe ser menor que " + soles(base) + "."; mal = true; }
+    else t = "En la tienda: " + soles(n) + " (antes " + soles(base) + ", -" + Math.round((1 - n / base) * 100) + "%).";
+    nota.textContent = t; nota.classList.toggle("mal", mal);
+    $("#ed-oferta-quitar").hidden = $("#ed-oferta").value === "";
+  }
+  $("#ed-pct").addEventListener("input", () => {
+    const pct = numero($("#ed-pct").value), base = precioBase();
+    ed.ofertaTocada = true;
+    if (pct > 0 && pct < 100 && base) { ed.ofertaPct = pct; $("#ed-oferta").value = conPct(base, pct).toFixed(2); }
+    else { ed.ofertaPct = null; $("#ed-oferta").value = ""; }
+    pintarOferta();
+  });
+  $("#ed-oferta").addEventListener("input", () => {
+    const n = numero($("#ed-oferta").value), base = precioBase();
+    ed.ofertaTocada = true; ed.ofertaPct = null;
+    $("#ed-pct").value = n > 0 && base && n < base ? Math.round((1 - n / base) * 100) : "";
+    pintarOferta();
+  });
+  $("#ed-oferta-quitar").addEventListener("click", () => {
+    $("#ed-pct").value = ""; $("#ed-oferta").value = ""; ed.ofertaPct = null; ed.ofertaTocada = true; pintarOferta();
+  });
+  $("#ed-oferta-todos").addEventListener("change", () => { ed.ofertaTocada = true; });
+  $("#ed-precio").addEventListener("input", pintarOferta);
+  $("#ed-sin-precio").addEventListener("change", pintarOferta);
+
   $("#ed-sku-ok").addEventListener("click", conectarSku);
   $("#ed-sku").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); conectarSku(); } });
   $("#ed-cambiar").addEventListener("click", () => { ed.cambiando = true; $("#ed-sku-c").hidden = false; $("#ed-sku").focus(); });

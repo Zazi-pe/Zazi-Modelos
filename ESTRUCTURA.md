@@ -47,6 +47,7 @@ Para probar en la computadora: `python3 -m http.server` en la carpeta que contie
 | `genero` | `mujer`, `hombre` o `unisex` (sale en Mujer y en Hombre). "Para" dentro de "Filtros". Igual en todos los colores. |
 | `colores` | Tono del cuadrito: 1 o 2 hex. Sin tono, se muestra el nombre del color. |
 | `precio` | Número, o `null` = "Consultar precio". |
+| `oferta` | Opcional. Precio con descuento (S/), puesto en el admin ("Descuento": el % o el precio nuevo; con % se redondea hacia arriba al sol entero). Solo vale en el catálogo: la tienda muestra el precio rebajado en rojo, el de antes tachado y "-N%" en la foto, y cobra ese precio en el carrito y el pedido de WhatsApp. Shopify y ZAZI POS no lo ven. Si no es menor que el precio, no se muestra. |
 | `tallas` | `[a, b]` = de a hasta b; `["36","38"]` = esas tallas; `["Único"]` = talla única. |
 | `agotadas` | Tallas agotadas (texto). Si están todas, el producto se muestra agotado. |
 | `estado` | `disponible`, `agotado` o `proximamente`. |
